@@ -4136,7 +4136,7 @@ html body input:focus::placeholder, html body textarea:focus::placeholder { opac
         <div class="header-icon-btn show" id="searchHeaderBtn" onclick="switchView('search')" title="Recherche" aria-label="Recherche">🔍</div>
         <div class="header-icon-btn notif-bell" id="notifHeaderBtn" onclick="switchView('notifs')" title="Notifications" style="display:none">🔔<span class="n-badge" id="notifBadge" style="display:none">0</span></div>
         <div class="header-icon-btn" id="msgHeaderBtn" onclick="switchView('messages')" title="Messages">💬</div>
-<div class="wallet-chip" id="walletChip" onclick="switchView('wallet')">💰 <span id="walletChipAmount">0</span></div>
+<div class="wallet-chip" id="walletChip" onclick="switchView('wallet')"><span class="hico">💰</span><span id="walletChipAmount">0</span></div>
       </div>
 
     </header>
@@ -10431,7 +10431,7 @@ function enterApp() {
   document.getElementById('welcomeText').textContent = t('welcome');
 
   buildNav();
-  renderAll();
+  // switchView() appelle déjà renderAll() : un second rendu ici faisait redessiner l'écran deux fois.
   switchView('home');
   try { updateAllBadges(); } catch (e) { window.__alloErr && window.__alloErr(e); }
   try { ensureProfileCompletion(false); } catch (e) { window.__alloErr && window.__alloErr(e); }
@@ -10766,9 +10766,11 @@ function switchView(view) {
       }
     }
   }
-  document.querySelectorAll('.view').forEach(v => v.classList.remove('active'));
+  // Ne jamais retirer puis remettre « active » sur la vue déjà affichée : cela relance
+  // l'animation fadeIn (opacité 0 → 1) et l'écran clignote à chaque rechargement de données.
   const el = document.getElementById('view-' + view);
-  if (el) el.classList.add('active');
+  document.querySelectorAll('.view').forEach(v => { if (v !== el) v.classList.remove('active'); });
+  if (el && !el.classList.contains('active')) el.classList.add('active');
   document.querySelectorAll('.nav-btn').forEach(b => b.classList.remove('active'));
   const btn = document.querySelector(`.nav-btn[data-view="${view}"]`);
   if (btn) btn.classList.add('active');
@@ -31890,5 +31892,72 @@ setInterval(()=>{touch();tick()},1500);
 window.alloNotifPrefs={tick,touch};
 })();
 </script>
+<style id="allo-ui-v2">
+/* ===== BARRE DU HAUT : icône + libellé, une couleur par fonction ===== */
+header.top{padding:7px 8px 8px!important;gap:6px!important;align-items:stretch!important}
+header.top .header-left{align-items:center}
+header.top .menu-btn{width:40px!important;flex:0 0 40px;height:52px!important;border-radius:14px!important;gap:3px!important;justify-content:center}
+header.top .menu-btn span{width:18px!important;height:2.5px!important}
+header.top .menu-btn::after{content:'Menu';font:800 8px/1 'Montserrat',sans-serif;color:#fff;letter-spacing:.2px;margin-top:1px}
+header.top .header-right{flex:1 1 auto!important;max-width:none!important;min-width:0;gap:3px!important;justify-content:flex-end;overflow-x:auto!important;padding:0!important}
+header.top .header-right>*{flex:1 1 0!important;min-width:0!important;max-width:54px!important}
+header.top .header-icon-btn,header.top .header-nav-btn,header.top .wallet-chip{height:52px!important;width:auto!important;padding:3px 0 2px!important;flex-direction:column!important;align-items:center;justify-content:center;gap:3px!important;border-radius:14px!important;font-size:20px!important;line-height:1;position:relative;color:#fff!important;border:1px solid rgba(255,255,255,.55)!important;box-shadow:inset 0 1px 0 rgba(255,255,255,.5),0 3px 0 rgba(0,0,0,.35)!important;transition:transform .08s}
+header.top .header-icon-btn:active,header.top .header-nav-btn:active,header.top .wallet-chip:active{transform:translateY(2px)}
+header.top .header-icon-btn::after,header.top .header-nav-btn::after{font:800 7.5px/1 'Montserrat',sans-serif;letter-spacing:.1px;color:#fff;text-shadow:0 1px 1px rgba(0,0,0,.45);max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:clip}
+header.top .header-nav-btn .hlbl{font-size:0!important;width:0;height:0;overflow:hidden;display:block!important}
+header.top .header-nav-btn .hico{font-size:20px!important}
+header.top .wallet-chip .hico{font-size:20px;line-height:1}
+header.top .wallet-chip{font:900 10px/1 'Montserrat',sans-serif!important;gap:4px!important}
+header.top .wallet-chip #walletChipAmount{font-size:10.5px;font-weight:900}
+/* une couleur par fonction */
+header.top #catHeaderBtn{background:linear-gradient(180deg,#a66bff,#6b2fd6)!important}
+header.top #shopsHeaderBtn{background:linear-gradient(180deg,#ffa24d,#e0610c)!important}
+header.top #companiesHeaderBtn{background:linear-gradient(180deg,#2fd6c2,#0b8f86)!important}
+header.top #searchHeaderBtn{background:linear-gradient(180deg,#5aa8ff,#1d62d8)!important}
+header.top #notifHeaderBtn{background:linear-gradient(180deg,#ff6b8b,#d6204a)!important}
+header.top #msgHeaderBtn{background:linear-gradient(180deg,#4fdc7a,#169a43)!important}
+header.top .wallet-chip{background:linear-gradient(180deg,#ffe066,#f2a90f)!important;color:#3a2600!important;border-color:#fff0b0!important}
+/* bouton de la page ouverte */
+header.top .is-current{outline:3px solid #fff;outline-offset:-3px;filter:brightness(1.12);transform:translateY(1px)}
+/* libellés (FR par défaut, EN si la langue est anglaise) */
+header.top #catHeaderBtn::after{content:'Catég.'}
+header.top #shopsHeaderBtn::after{content:'Boutiq.'}
+header.top #companiesHeaderBtn::after{content:'Entrepr.'}
+header.top #searchHeaderBtn::after{content:'Trouver'}
+header.top #notifHeaderBtn::after{content:'Alertes'}
+header.top #msgHeaderBtn::after{content:'Chat'}
+html[lang="en"] header.top #catHeaderBtn::after{content:'Categ.'}
+html[lang="en"] header.top #shopsHeaderBtn::after{content:'Shops'}
+html[lang="en"] header.top #companiesHeaderBtn::after{content:'Firms'}
+html[lang="en"] header.top #searchHeaderBtn::after{content:'Search'}
+html[lang="en"] header.top #notifHeaderBtn::after{content:'Alerts'}
+header.top .n-badge{top:-5px!important;right:-3px!important}
+
+/* ===== CARTES PRODUIT : grande photo, nom en haut (2 lignes), boutons sur une ligne ===== */
+.product-card.pc-compact.pc-compact{display:grid!important;grid-template-columns:1fr 1fr;gap:5px!important;padding:5px 5px 7px!important;border-width:2px!important;border-radius:20px!important;align-content:start}
+.product-card.pc-compact.pc-compact>*{grid-column:1/-1;min-width:0}
+.product-card.pc-compact.pc-compact::before{display:none!important}
+.product-card.pc-compact.pc-compact .pcc-name{order:-2!important;display:-webkit-box!important;-webkit-box-orient:vertical!important;-webkit-line-clamp:2!important;white-space:normal!important;overflow:hidden!important;text-overflow:ellipsis!important;text-align:center!important;font-size:11.5px!important;line-height:1.18!important;letter-spacing:0!important;box-sizing:border-box!important;padding:4px 6px 0!important;border-bottom:4px solid transparent!important;min-height:calc(2.36em + 8px)!important;max-height:calc(2.36em + 8px)!important;word-break:break-word}
+.product-card.pc-compact.pc-compact .pcc-img{order:0!important;aspect-ratio:4/5!important;border:0!important;border-radius:15px!important;background:#fff!important;box-shadow:0 2px 8px rgba(0,0,0,.3)!important}
+.product-card.pc-compact.pc-compact .pcc-img img{object-fit:cover!important}
+.product-card.pc-compact.pc-compact .pcc-hint,.product-card.pc-compact.pc-compact .pcc-catline{display:none!important}
+.product-card.pc-compact.pc-compact .pcc-price{order:2!important;align-self:center!important;justify-self:center;grid-column:1/-1;padding:2px 10px!important}
+.product-card.pc-compact.pc-compact .pcc-price .yc-price-now{font-size:14px!important}
+.product-card.pc-compact.pc-compact .pcc-add{order:3!important;margin:0!important;grid-column:1/-1}
+.product-card.pc-compact.pc-compact .pcc-add:not(:last-child){grid-column:1/2}
+.product-card.pc-compact.pc-compact .svc-offer{order:4!important;grid-column:2/3!important;margin:0!important;width:100%!important;box-sizing:border-box}
+.product-card.pc-compact.pc-compact .pcc-add,.product-card.pc-compact.pc-compact .svc-offer{min-height:38px;padding:5px 3px!important;font-size:9.5px!important;line-height:1.1!important;border-radius:12px!important;display:flex!important;flex-direction:column;align-items:center;justify-content:center;gap:1px!important;text-align:center;white-space:normal!important}
+.product-card.pc-compact.pc-compact .pcc-add-lbl{font-size:9px!important;line-height:1.1}
+.products-grid{gap:9px!important}
+</style>
+<script id="allo-ui-v2-js">
+(function(){
+  var MAP={shops:'shopsHeaderBtn','client-space':'companiesHeaderBtn',search:'searchHeaderBtn',notifs:'notifHeaderBtn',messages:'msgHeaderBtn',wallet:'walletChip'};
+  function mark(v){try{document.querySelectorAll('header.top .is-current').forEach(function(b){b.classList.remove('is-current');});var id=MAP[v];var b=id&&document.getElementById(id);if(b)b.classList.add('is-current');}catch(e){window.__alloErr&&window.__alloErr(e);}}
+  var sv=window.switchView;
+  if(typeof sv==='function'){window.switchView=switchView=function(v){var r=sv.apply(this,arguments);mark(v);return r;};}
+})();
+</script>
+
 </body>
 </html>
