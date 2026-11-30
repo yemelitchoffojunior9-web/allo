@@ -10566,7 +10566,9 @@ function buildSidebarNav() {
   }
 
   // Suggestions / export restent dans le menu ☰, pas dans la page Compte.
-  if (!isAlloRunningAsApp()) {
+  if (window.alloUpdateReady) {
+    items.push({ view: '__install', label: lang === 'en' ? 'Update the app' : 'Mettre à jour l’application', ico: '🔄' });
+  } else if (!isAlloRunningAsApp() && !alloIsInstalled()) {
     items.push({ view: '__install', label: lang === 'en' ? 'Download the app' : 'Télécharger l’application', ico: '📲' });
   }
   if (role !== 'admin') {
@@ -23876,40 +23878,66 @@ function alloIconSrc() {
   try { return ALLO_ICON_192; } catch (_) { return './icon-192.png'; }
 }
 
+/* ===== Installation unique : une personne ne peut pas « télécharger » deux fois =====
+   - installé = ouvert en mode application, OU marqué installé sur cet appareil ;
+   - le marqueur est effacé dès que Chrome propose de nouveau l'installation
+     (beforeinstallprompt ne se déclenche que si l'application n'est plus installée = désinstallée). */
+const ALLO_INST_KEY = 'allo_pwa_installed';
+function alloIsInstalled() {
+  if (isAlloRunningAsApp()) return true;
+  try { return localStorage.getItem(ALLO_INST_KEY) === '1'; } catch (_) { return false; }
+}
+function alloSetInstalled(v) {
+  try { if (v) localStorage.setItem(ALLO_INST_KEY, '1'); else localStorage.removeItem(ALLO_INST_KEY); } catch (_) {}
+  updateInstallUI();
+}
+
 function updateInstallUI() {
   // Mode application : on masque les boutons « Télécharger » (déjà installée)
-  document.body.classList.toggle('is-pwa-standalone', isAlloRunningAsApp());
+  const standalone = isAlloRunningAsApp();
+  if (standalone) { try { localStorage.setItem(ALLO_INST_KEY, '1'); } catch (_) {} }
+  document.body.classList.toggle('is-pwa-standalone', standalone);
+  document.body.classList.toggle('allo-installed', alloIsInstalled());
+  document.body.classList.toggle('allo-update-ready', !!window.alloUpdateReady);
+  try {
+    const pill = document.getElementById('loginInstallBtn');
+    if (pill) pill.textContent = window.alloUpdateReady
+      ? (lang === 'en' ? '🔄 Update the app' : '🔄 Mettre à jour l’application')
+      : (lang === 'en' ? '📲 Download the app' : '📲 Télécharger l’application');
+  } catch (_) {}
+  try { if (typeof buildSidebarNav === 'function') buildSidebarNav(); } catch (_) {}
 }
 
 window.addEventListener('beforeinstallprompt', (e) => {
   e.preventDefault();
   deferredInstallPrompt = e;
-  updateInstallUI();
+  alloSetInstalled(false); /* Chrome propose l'installation : l'app n'est pas (ou plus) installée */
 });
+
+try {
+  if (navigator.getInstalledRelatedApps) navigator.getInstalledRelatedApps().then((a) => { if (a && a.length) alloSetInstalled(true); }).catch(() => {});
+} catch (_) {}
 
 window.addEventListener('appinstalled', () => {
   deferredInstallPrompt = null;
+  alloSetInstalled(true);
   document.body.classList.add('is-pwa-standalone');
   try { closeInstallGuide(); } catch (_) { window.__alloErr && window.__alloErr(_); }
   try { if (typeof showToast === 'function') showToast(lang === 'en' ? 'Allodirect installed ✓' : 'Allodirect installé ✓'); } catch (_) { window.__alloErr && window.__alloErr(_); }
 });
 
-// L'APK est hébergé avec le site (fichier Allodirect.apk à la racine du dépôt)
-function alloCheckApk() {
-  return fetch('./Allodirect.apk', { method: 'HEAD', cache: 'no-store' }).then((r) => r.ok).catch(() => false);
-}
-
 function installPWA() {
-  if (isAlloRunningAsApp()) {
-    alert(lang === 'en' ? 'Allodirect is already installed.' : 'Allodirect est déjà installé.');
+  /* Mise à jour en attente (non automatique) : le bouton sert à mettre à jour, pas à installer */
+  if (window.alloUpdateReady) { alloApplyUpdate(); return; }
+  /* Déjà installée : pas de second téléchargement (sauf après désinstallation, détectée par Chrome) */
+  if (alloIsInstalled()) {
+    alert(lang === 'en'
+      ? 'Allodirect is already installed on this device. To install it again, uninstall it first.'
+      : 'Allodirect est déjà installé sur cet appareil. Pour le réinstaller, désinstallez-le d’abord.');
     return;
   }
   const env = alloInstallEnv();
-  if (env.isAndroid && !env.inApp) {
-    // Android : on propose l'APK s'il est en ligne, sinon l'installation classique depuis Chrome
-    alloCheckApk().then((ok) => { if (ok) openInstallGuide(true); else installPWAClassic(); });
-    return;
-  }
+  if (env.isAndroid && !env.inApp) { openInstallGuide(); return; }
   installPWAClassic();
 }
 
@@ -23941,7 +23969,7 @@ function closeInstallGuide() {
   if (g) g.classList.remove('show');
 }
 
-function openInstallGuide(withApk) {
+function openInstallGuide() {
   const fr = lang !== 'en';
   const env = alloInstallEnv();
   let g = document.getElementById('installGuide');
@@ -23972,17 +24000,11 @@ function openInstallGuide(withApk) {
     steps = fr
       ? ['Touchez le bouton Partager ' + shareSvg + ' en bas de Safari.', 'Faites défiler puis touchez <b>« Sur l’écran d’accueil »</b>.', 'Touchez <b>Ajouter</b> : l’icône Allodirect apparaît sur votre écran.']
       : ['Tap the Share button ' + shareSvg + ' at the bottom of Safari.', 'Scroll and tap <b>“Add to Home Screen”</b>.', 'Tap <b>Add</b>: the Allodirect icon appears on your screen.'];
-  } else if (env.isAndroid && withApk) {
-    title = fr ? 'Télécharger Allodirect' : 'Download Allodirect';
-    steps = fr
-      ? ['Touchez le bouton <b>Télécharger l’application</b> ci-dessous.', 'Ouvrez le fichier <b>Allodirect.apk</b> (notification de téléchargement ou dossier Téléchargements).', 'Si Android le demande, autorisez l’installation depuis ce navigateur (<b>Paramètres → Autoriser</b>), puis touchez <b>Installer</b>.', 'Si Play Protect affiche un avertissement, touchez <b>Installer quand même</b>.']
-      : ['Tap the <b>Download the app</b> button below.', 'Open the downloaded <b>Allodirect.apk</b> file (download notification or Downloads folder).', 'If Android asks, allow installs from this browser (<b>Settings → Allow</b>), then tap <b>Install</b>.', 'If Play Protect shows a warning, tap <b>Install anyway</b>.'];
-    extra = '<a class="btn btn-accent btn-block" style="margin-top:12px;text-decoration:none;text-align:center" href="./Allodirect.apk" download="Allodirect.apk">⬇️ ' + (fr ? 'Télécharger l’application' : 'Download the app') + '</a>' +
-      (deferredInstallPrompt ? '<button type="button" class="btn btn-ghost btn-block" style="margin-top:10px" onclick="alloInstallFromChrome();closeInstallGuide()">' + (fr ? 'Ou installer directement depuis Chrome' : 'Or install directly from Chrome') + '</button>' : '');
   } else if (env.isAndroid) {
     steps = fr
       ? ['Touchez le menu ' + dots + ' en haut à droite de Chrome.', 'Choisissez <b>« Installer l’application »</b> (ou « Ajouter à l’écran d’accueil »).', 'Confirmez : l’icône Allodirect apparaît sur votre écran.']
       : ['Tap the ' + dots + ' menu at the top right of Chrome.', 'Choose <b>“Install app”</b> (or “Add to Home screen”).', 'Confirm: the Allodirect icon appears on your screen.'];
+    extra = deferredInstallPrompt ? '<button type="button" class="btn btn-ghost btn-block" style="margin-top:12px" onclick="alloInstallFromChrome();closeInstallGuide()">' + (fr ? 'Ou installer directement depuis Chrome' : 'Or install directly from Chrome') + '</button>' : '';
   } else {
     steps = fr
       ? ['Dans la barre d’adresse de Chrome ou Edge, cliquez sur l’icône <b>Installer</b> (⊕).', 'Ou ouvrez le menu ' + dots + ' → <b>« Installer Allodirect »</b>.', 'L’application s’ouvre dans sa propre fenêtre.']
@@ -24037,11 +24059,80 @@ function registerServiceWorker() {
     .then((reg) => {
       console.log("[Allo] Service Worker enregistré", reg.scope);
       try { updateInstallUI && updateInstallUI(); } catch (_) { window.__alloErr && window.__alloErr(_); }
+      try { alloWatchUpdates(reg); } catch (_) { window.__alloErr && window.__alloErr(_); }
     })
     .catch((err) => {
       console.warn("[Allo] Service Worker erreur", err);
     });
   return true;
+}
+
+/* ===== Mises à jour =====
+   Automatique : un nouveau service worker prend la main (controllerchange) → la page se recharge seule.
+   Non automatique : une nouvelle version est en ligne mais rien ne s'est appliqué après quelques secondes
+   → le bouton « Télécharger l'application » devient « Mettre à jour » (uniquement dans ce cas). */
+const ALLO_VER_KEY = 'allo_seen_version';
+let alloHadController = !!(navigator.serviceWorker && navigator.serviceWorker.controller);
+let alloAutoUpdated = false;
+let alloVerSynced = false;
+function alloRemoteVersion() {
+  return fetch('./?v=' + Date.now(), { method: 'HEAD', cache: 'no-store' }).then((r) => {
+    if (!r.ok) return null;
+    return r.headers.get('etag') || r.headers.get('last-modified') || null;
+  }).catch(() => null);
+}
+function alloSetUpdateReady(v) {
+  if (!!window.alloUpdateReady === !!v) return;
+  window.alloUpdateReady = !!v;
+  updateInstallUI();
+}
+function alloCheckUpdate(reg) {
+  alloRemoteVersion().then((ver) => {
+    if (!ver) return;
+    let seen = null;
+    try { seen = localStorage.getItem(ALLO_VER_KEY); } catch (_) {}
+    /* page chargée depuis le réseau (pas de service worker qui la sert) : elle est forcément à jour au chargement */
+    if (!alloVerSynced && !(navigator.serviceWorker && navigator.serviceWorker.controller)) { alloVerSynced = true; try { localStorage.setItem(ALLO_VER_KEY, ver); } catch (_) {} return; }
+    alloVerSynced = true;
+    if (!seen) { try { localStorage.setItem(ALLO_VER_KEY, ver); } catch (_) {} return; }
+    const swWaiting = !!(reg && reg.waiting && alloHadController);
+    if (seen === ver && !swWaiting) { alloSetUpdateReady(false); return; }
+    /* nouvelle version détectée : on laisse 6 s à la mise à jour automatique */
+    try { if (reg) reg.update(); } catch (_) {}
+    setTimeout(() => {
+      if (alloAutoUpdated) return;
+      alloSetUpdateReady(true);
+    }, 6000);
+  });
+}
+function alloWatchUpdates(reg) {
+  alloCheckUpdate(reg);
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) alloCheckUpdate(reg); });
+  setInterval(() => alloCheckUpdate(reg), 30 * 60 * 1000);
+  reg.addEventListener('updatefound', () => { setTimeout(() => alloCheckUpdate(reg), 1500); });
+}
+if ('serviceWorker' in navigator) {
+  navigator.serviceWorker.addEventListener('controllerchange', () => {
+    if (!alloHadController) { alloHadController = true; return; } /* première installation : rien à recharger */
+    if (sessionStorage.getItem('allo_upd_reload')) return;
+    alloAutoUpdated = true;
+    alloRemoteVersion().then((ver) => {
+      try { if (ver) localStorage.setItem(ALLO_VER_KEY, ver); sessionStorage.setItem('allo_upd_reload', '1'); } catch (_) {}
+      location.reload();
+    });
+  });
+}
+async function alloApplyUpdate() {
+  try { if (typeof showToast === 'function') showToast(lang === 'en' ? 'Updating…' : 'Mise à jour…'); } catch (_) {}
+  try {
+    const reg = await navigator.serviceWorker.getRegistration('./');
+    if (reg) { try { await reg.update(); } catch (_) {} if (reg.waiting) reg.waiting.postMessage({ type: 'SKIP_WAITING' }); }
+  } catch (_) {}
+  try { if (window.caches) { const ks = await caches.keys(); await Promise.all(ks.map((k) => caches.delete(k))); } } catch (_) {}
+  const ver = await alloRemoteVersion();
+  try { if (ver) localStorage.setItem(ALLO_VER_KEY, ver); sessionStorage.removeItem('allo_upd_reload'); } catch (_) {}
+  const u = new URL(location.href); u.searchParams.set('_u', Date.now());
+  location.replace(u.toString());
 }
 
 // Init PWA single-file
@@ -24941,7 +25032,8 @@ main{scroll-behavior:smooth;overscroll-behavior-y:contain}
 
 <style id="allo-install-style">
 .install-pill{display:block;margin:0 auto 14px;border:1px solid rgba(251,191,36,.5);background:rgba(251,191,36,.1);color:#fbbf24;font-family:inherit;font-weight:800;font-size:13px;padding:10px 18px;border-radius:999px;cursor:pointer}
-body.is-pwa-standalone #loginInstallBtn{display:none!important}
+body.allo-installed:not(.allo-update-ready) #loginInstallBtn{display:none!important}
+body.is-pwa-standalone:not(.allo-update-ready) #loginInstallBtn{display:none!important}
 #installGuide{position:fixed;inset:0;z-index:400;display:none}
 #installGuide.show{display:block}
 #installGuide .ig-backdrop{position:absolute;inset:0;background:rgba(3,6,14,.62);-webkit-backdrop-filter:blur(4px);backdrop-filter:blur(4px)}
