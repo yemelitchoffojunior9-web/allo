@@ -25783,6 +25783,11 @@ html body .order-role-badge{color:#ffb3c7!important}
       host.style.width = width + 'px';
       host.innerHTML = window.alloAdBanner(src.banner, src.prod, src.showAdd);
       node = host.firstElementChild;
+    } else if (mode === 'compact') {
+      width = 176;
+      host.style.width = width + 'px';
+      host.innerHTML = productCardHTML(src.prod, src.showAdd, false, false);
+      node = host.firstElementChild;
     } else if (mode === 'peek') {
       width = 210;
       host.style.width = width + 'px';
@@ -25853,7 +25858,7 @@ html body .order-role-badge{color:#ffb3c7!important}
   }
   window.alloRenderCardHTML = renderCardHTML;
   /* Rendu de la carte produit en image, pour le partage (boutons d'action masqués) */
-  function buildProductCardBlob(pid, banner){
+  function buildProductCardBlob(pid, banner, face){
     var prod = null;
     try { prod = (data.products || []).find(function(x){ return String(x.id) === String(pid); }); } catch (_) { window.__alloErr && window.__alloErr(_); }
     if (!prod) return Promise.reject(new Error('no product'));
@@ -25870,7 +25875,7 @@ html body .order-role-badge{color:#ffb3c7!important}
     state.src = { el: null, pid: pid, prod: prod, showAdd: true, compact: false, banner: banner || null };
     state.shareMode = false; /* on garde tous les boutons */
     var restore = function(){ state.src = prev; state.shareMode = false; };
-    return render(banner ? 'banner' : 'peek').then(function(b){ restore(); return b; }, function(e){ restore(); throw e; });
+    return render(banner ? 'banner' : (face === 'compact' ? 'compact' : 'peek')).then(function(b){ restore(); return b; }, function(e){ restore(); throw e; });
   }
   /* Cartes prêtes à l'avance : cache par produit + file d'attente (un rendu à la fois) */
   var cardCache = {}, cardQueue = Promise.resolve();
@@ -25920,13 +25925,13 @@ html body .order-role-badge{color:#ffb3c7!important}
       } catch (_) { window.__alloErr && window.__alloErr(_); }
     });
   }
-  window.alloProductCardBlob = function(pid, banner){
-    var key = String(pid) + (banner ? '|' + banner.kind : ''), sig = cardSig(pid, banner), c = cardCache[key];
+  window.alloProductCardBlob = function(pid, banner, face){
+    var key = String(pid) + (banner ? '|' + banner.kind : '') + (!banner && face === 'compact' ? '|compact' : ''), sig = cardSig(pid, banner), c = cardCache[key];
     if (c && c.sig === sig) return c.p;
     var full = IDB_V + '|' + key + '|' + sig;
     var run = idbGet(full).then(function(rec){
       if (rec && rec.blob && rec.blob.size) return rec.blob;
-      var build = cardQueue.then(function(){ return buildProductCardBlob(pid, banner); });
+      var build = cardQueue.then(function(){ return buildProductCardBlob(pid, banner, face); });
       cardQueue = build.catch(function(){});
       return build.then(function(blob){ idbPut({ k: full, t: Date.now(), blob: blob }); return blob; });
     });
@@ -27319,6 +27324,14 @@ var _sv=window.switchView;if(typeof _sv==='function'){window.switchView=switchVi
 .sh-btns{display:grid;gap:8px;margin-top:10px}
 .sh-btns .btn{width:100%}
 .sh-two{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.sh-faces{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:6px 0 8px}
+.sh-face{position:relative;display:flex;flex-direction:column;align-items:center;gap:6px;padding:8px 6px 8px;border-radius:16px;border:2px solid rgba(255,255,255,.18);background:rgba(255,255,255,.05);color:inherit;font:inherit;cursor:pointer;opacity:.6;transition:opacity .15s,border-color .15s,transform .1s}
+.sh-face.on{opacity:1;border-color:#fbbf24;background:rgba(251,191,36,.1)}
+.sh-face:active{transform:scale(.97)}
+.sh-face img{display:block;width:100%;max-height:34vh;object-fit:contain;border-radius:12px}
+.sh-face b{font-size:12.5px;font-weight:800}
+.sh-chk{position:absolute;top:6px;right:6px;width:22px;height:22px;border-radius:50%;border:2px solid rgba(255,255,255,.5);background:rgba(0,0,0,.35);display:flex;align-items:center;justify-content:center;font-size:13px;font-weight:900;color:#1a1200;z-index:1}
+.sh-face.on .sh-chk{background:#fbbf24;border-color:#fbbf24}
 </style>
 <script id="allo-share">
 /* Partage d'un produit : la carte (image) part avec le texte et le lien. */
@@ -27330,7 +27343,7 @@ var _sv=window.switchView;if(typeof _sv==='function'){window.switchView=switchVi
   function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[c];});}
   var modal=null,cur={};
   function ensure(){if(modal)return;modal=document.createElement('div');modal.id='alloShareModal';document.body.appendChild(modal);}
-  function revoke(){if(cur.url){try{URL.revokeObjectURL(cur.url);}catch(_){}}}
+  function revoke(){(cur.faces||[]).forEach(function(f){try{URL.revokeObjectURL(f.url);}catch(_){}});}
   function close(){if(modal){modal.className='';modal.innerHTML='';}revoke();cur={};}
   function box(inner){return '<div class="fx-back" onclick="alloShare.close()"></div><div class="fx-card" role="dialog" aria-modal="true"><div class="fx-h"><b>📤 '+T('Partager ce produit','Share this product')+'</b><button type="button" aria-label="'+T('Fermer','Close')+'" onclick="alloShare.close()">×</button></div><div class="fx-b">'+inner+'</div></div>';}
   function nameOf(p){try{return typeof displayProductName==='function'?displayProductName(p.name):p.name;}catch(_){return p.name;}}
@@ -27338,17 +27351,57 @@ var _sv=window.switchView;if(typeof _sv==='function'){window.switchView=switchVi
   function linkOf(pid){return window.alloProductLink?alloProductLink(pid):location.href.split('#')[0]+'#product='+encodeURIComponent(pid);}
   function textOf(p){return nameOf(p)+' — '+priceOf(p)+' · Allo';}
   function track(){try{window.alloFx&&alloFx.track&&alloFx.track('share_product',{});}catch(_){}}
+  var FK='allo_share_faces';
+  function loadSel(){try{var v=JSON.parse(localStorage.getItem(FK)||'null');if(v&&(v.compact||v.full))return {compact:!!v.compact,full:!!v.full};}catch(_){}return {compact:true,full:true};}
+  function saveSel(){try{localStorage.setItem(FK,JSON.stringify(cur.sel));}catch(_){}}
+  function slugOf(p){return String(nameOf(p)).normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/[^a-zA-Z0-9]+/g,'-').replace(/^-|-$/g,'').slice(0,40)||'produit';}
+  function mkFace(key,blob,slug){
+    var f={key:key,blob:blob,url:URL.createObjectURL(blob),name:'allo-'+slug+(key==='single'?'':'-'+(key==='compact'?'compacte':'complete'))+(/jpeg/.test(blob.type)?'.jpg':'.png'),file:null};
+    try{f.file=new File([blob],f.name,{type:blob.type||'image/png'});}catch(_){}
+    return f;
+  }
+  function chosen(){return (cur.faces||[]).filter(function(f){return f.key==='single'||cur.sel[f.key];});}
+  function faceLabel(k){return k==='compact'?T('Carte compacte','Compact card'):T('Carte complète','Full card');}
+  function render(){
+    var p=cur.p,faces=cur.faces||[],multi=faces.length>1,n=chosen().length;
+    var body;
+    if(multi){
+      body='<p class="fx-muted" style="text-align:center;margin:2px 0 6px">'+T('Choisissez la ou les cartes à partager :','Choose which card(s) to share:')+'</p><div class="sh-faces">'+
+        faces.map(function(f){var on=!!cur.sel[f.key];return '<button type="button" class="sh-face'+(on?' on':'')+'" aria-pressed="'+on+'" onclick="alloShare.toggle(\''+f.key+'\')"><span class="sh-chk">'+(on?'✔':'')+'</span><img alt="" src="'+f.url+'"><b>'+faceLabel(f.key)+'</b></button>';}).join('')+'</div>';
+    }else{
+      body='<img class="sh-prev" alt="" src="'+faces[0].url+'">';
+    }
+    var lbl=n>1?T('Partager les 2 cartes et le lien','Share both cards and the link'):(multi?T('Partager la carte et le lien','Share the card and link'):T('Partager la carte et le lien','Share the card and link'));
+    var sv=n>1?T('Enregistrer les 2 images','Save both images'):T('Enregistrer l’image','Save image');
+    modal.innerHTML=box(body+'<p class="fx-muted" style="text-align:center">'+esc(textOf(p))+'</p><div class="sh-btns"><button type="button" class="btn btn-accent" onclick="alloShare.go()">📤 '+lbl+'</button><div class="sh-two"><button type="button" class="btn btn-ghost" onclick="alloShare.save()">⬇ '+sv+'</button><button type="button" class="btn btn-ghost" onclick="alloShare.copy()">🔗 '+T('Copier le lien','Copy link')+'</button></div><div class="sh-two"><button type="button" class="btn btn-ghost" onclick="alloShare.wa()">🟢 WhatsApp</button><button type="button" class="btn btn-ghost" onclick="alloShare.fb()">🔵 Facebook</button></div></div>');
+  }
+  function toggle(k){
+    if(!cur.sel)return;
+    var other=k==='compact'?'full':'compact';
+    if(cur.sel[k]&&!cur.sel[other]){toast(T('Gardez au moins une carte.','Keep at least one card.'));return;}
+    cur.sel[k]=!cur.sel[k];saveSel();render();
+  }
   window.alloShareProductCard=function(pid,banner){
     var p=(data.products||[]).find(function(x){return String(x.id)===String(pid);});if(!p)return;
     ensure();revoke();var token=Date.now();cur={t:token,pid:pid,p:p};
     modal.className='open';modal.innerHTML=box('<div class="sh-load">'+T('Préparation de la carte…','Preparing the card…')+'</div>');
-    var gen=typeof window.alloProductCardBlob==='function'?window.alloProductCardBlob(pid,banner):Promise.reject(new Error('no renderer'));
-    gen.then(function(blob){
+    var renderer=window.alloProductCardBlob;
+    var twoFaces=!banner&&!(p.attrs&&p.attrs.type==='service')&&typeof renderer==='function';
+    var gen;
+    if(typeof renderer!=='function')gen=Promise.reject(new Error('no renderer'));
+    else if(twoFaces)gen=Promise.all([
+      renderer(pid,null,'compact').then(function(b){return {key:'compact',blob:b};},function(e){err(e);return null;}),
+      renderer(pid,null).then(function(b){return {key:'full',blob:b};},function(e){err(e);return null;})
+    ]).then(function(r){r=r.filter(Boolean);if(!r.length)throw new Error('no card');return r;});
+    else gen=renderer(pid,banner).then(function(b){return [{key:'single',blob:b}];});
+    gen.then(function(list){
       if(cur.t!==token)return;
-      var slug=String(nameOf(p)).normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-zA-Z0-9]+/g,'-').replace(/^-|-$/g,'').slice(0,40)||'produit';
-      cur.blob=blob;cur.url=URL.createObjectURL(blob);cur.name='allo-'+slug+(/jpeg/.test(blob.type)?'.jpg':'.png');
-      try{cur.file=new File([blob],cur.name,{type:blob.type||'image/png'});}catch(_){cur.file=null;}
-      modal.innerHTML=box('<img class="sh-prev" alt="" src="'+cur.url+'"><p class="fx-muted" style="text-align:center">'+esc(textOf(p))+'</p><div class="sh-btns"><button type="button" class="btn btn-accent" onclick="alloShare.go()">📤 '+T('Partager la carte et le lien','Share the card and link')+'</button><div class="sh-two"><button type="button" class="btn btn-ghost" onclick="alloShare.save()">⬇ '+T('Enregistrer l’image','Save image')+'</button><button type="button" class="btn btn-ghost" onclick="alloShare.copy()">🔗 '+T('Copier le lien','Copy link')+'</button></div><div class="sh-two"><button type="button" class="btn btn-ghost" onclick="alloShare.wa()">🟢 WhatsApp</button><button type="button" class="btn btn-ghost" onclick="alloShare.fb()">🔵 Facebook</button></div></div>');
+      var slug=slugOf(p);
+      cur.faces=list.map(function(x){return mkFace(x.key,x.blob,slug);});
+      /* une seule face disponible (l'autre a échoué) : pas de choix à proposer */
+      cur.sel=loadSel();
+      if(cur.faces.length===1&&cur.faces[0].key!=='single'){var only=cur.faces[0].key;cur.sel={compact:only==='compact',full:only==='full'};}
+      render();
     }).catch(function(e){
       err(e);if(cur.t!==token)return;
       close();toast(T('Carte indisponible : partage du lien seul.','Card unavailable: sharing the link only.'));
@@ -27357,10 +27410,11 @@ var _sv=window.switchView;if(typeof _sv==='function'){window.switchView=switchVi
   };
   function go(){
     var p=cur.p;if(!p)return;var url=linkOf(cur.pid),text=textOf(p)+'\n'+url;track();
+    var fl=chosen(),files=fl.map(function(f){return f.file;}).filter(Boolean);
     try{
-      if(cur.file&&navigator.canShare&&navigator.canShare({files:[cur.file]})){
+      if(files.length&&files.length===fl.length&&navigator.canShare&&navigator.canShare({files:files})){
         /* le lien est dans le texte : certaines applis ignorent le champ « url » quand une image est jointe */
-        navigator.share({files:[cur.file],title:nameOf(p),text:text}).then(close).catch(function(e){if(e&&e.name==='AbortError')return;err(e);textOnly(p,url,text);});
+        navigator.share({files:files,title:nameOf(p),text:text}).then(close).catch(function(e){if(e&&e.name==='AbortError')return;err(e);textOnly(p,url,text);});
         return;
       }
     }catch(e){err(e);}
@@ -27371,7 +27425,8 @@ var _sv=window.switchView;if(typeof _sv==='function'){window.switchView=switchVi
     else copy();
   }
   function save(){
-    if(!cur.url)return;var a=document.createElement('a');a.href=cur.url;a.download=cur.name||'allo-produit.jpg';document.body.appendChild(a);a.click();a.remove();
+    var fl=chosen();if(!fl.length)return;
+    fl.forEach(function(f,i){setTimeout(function(){var a=document.createElement('a');a.href=f.url;a.download=f.name||'allo-produit.jpg';document.body.appendChild(a);a.click();a.remove();},i*400);});
   }
   function copy(){
     var p=cur.p;if(!p)return;var t=textOf(p)+'\n'+linkOf(cur.pid);
@@ -27380,7 +27435,7 @@ var _sv=window.switchView;if(typeof _sv==='function'){window.switchView=switchVi
   function openExt(u){try{var a=document.createElement('a');a.href=u;a.target='_blank';a.rel='noopener noreferrer';document.body.appendChild(a);a.click();a.remove();}catch(e){err(e);try{location.href=u;}catch(_){}}}
   function wa(){var p=cur.p;if(!p)return;track();openExt('https://wa.me/?text='+encodeURIComponent(textOf(p)+'\n'+linkOf(cur.pid)));}
   function fb(){var p=cur.p;if(!p)return;track();openExt('https://www.facebook.com/sharer/sharer.php?u='+encodeURIComponent(linkOf(cur.pid))+'&quote='+encodeURIComponent(textOf(p)));}
-  window.alloShare={close:close,go:go,save:save,copy:copy,wa:wa,fb:fb};
+  window.alloShare={close:close,go:go,save:save,copy:copy,wa:wa,fb:fb,toggle:toggle};
 })();
 </script>
 <style id="alloPushCss">
