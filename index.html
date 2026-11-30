@@ -4022,6 +4022,46 @@ html body input:focus::placeholder, html body textarea:focus::placeholder { opac
 </style>
 </head>
 <body>
+<div id="alloLoader" role="status" aria-live="polite">
+<style>
+#alloLoader{position:fixed;inset:0;z-index:2147483000;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:20px;background:radial-gradient(ellipse 80% 55% at 50% 0%,#1c4fb8 0%,#0a2a6e 45%,#021033 100%);color:#fff;font-family:'Montserrat',system-ui,sans-serif;opacity:1;transition:opacity .15s ease}
+#alloLoader.out{opacity:0;visibility:hidden;pointer-events:none;transition:opacity .4s ease,visibility 0s linear .4s}
+#alloLoader .al-logo{width:84px;height:84px;border-radius:22px;box-shadow:0 12px 34px rgba(0,0,0,.45);background:#0a2a6e center/cover no-repeat;animation:alPulse 1.8s ease-in-out infinite}
+#alloLoader .al-name{font-size:26px;font-weight:800;letter-spacing:3px;background:linear-gradient(135deg,#fff,#9cc7ff);-webkit-background-clip:text;background-clip:text;color:transparent}
+#alloLoader .al-ring{width:34px;height:34px;border-radius:50%;border:3px solid rgba(255,255,255,.18);border-top-color:#fbbf24;animation:alSpin .85s linear infinite}
+#alloLoader .al-msg{font-size:13px;font-weight:600;opacity:.8;letter-spacing:.3px}
+@keyframes alSpin{to{transform:rotate(360deg)}}
+@keyframes alPulse{0%,100%{transform:scale(1)}50%{transform:scale(1.06)}}
+@media (prefers-reduced-motion:reduce){#alloLoader .al-logo,#alloLoader .al-ring{animation-duration:3s}}
+</style>
+<div class="al-logo" id="alLogo"></div>
+<div class="al-name">ALLO</div>
+<div class="al-ring"></div>
+<div class="al-msg" id="alMsg">Chargement…</div>
+</div>
+<script>
+/* Écran de chargement : masque les rechargements de données pour que l'ouverture / la connexion paraissent fluides. */
+(function(){
+  var el=document.getElementById('alloLoader'),shownAt=Date.now(),timer=null,count=1,MIN=700,MAX=9000;
+  function en(){try{return localStorage.getItem('allo_ui_lang')==='en'||(typeof lang!=='undefined'&&lang==='en');}catch(_){try{return lang==='en';}catch(__){return false;}}}
+  function setMsg(m){var x=document.getElementById('alMsg');if(x)x.textContent=m||(en()?'Loading…':'Chargement…');}
+  try{var ic=document.querySelector('link[rel="icon"][sizes="192x192"]')||document.querySelector('link[rel="icon"]');if(ic&&ic.href){document.getElementById('alLogo').style.backgroundImage='url("'+ic.href+'")';}}catch(_){}
+  setMsg();
+  function reallyHide(){if(!el)return;el.classList.add('out');setTimeout(function(){if(el&&el.classList.contains('out'))el.style.display='none';},450);}
+  window.alloLoader={
+    show:function(m){if(!el)return;clearTimeout(timer);el.style.display='flex';shownAt=Date.now();setMsg(m);void el.offsetWidth;el.classList.remove('out');
+      timer=setTimeout(reallyHide,MAX);}, /* sécurité : jamais bloqué */
+    hide:function(settle){if(!el)return;clearTimeout(timer);var wait=Math.max(settle||0,MIN-(Date.now()-shownAt),0);timer=setTimeout(reallyHide,wait);}
+  };
+  /* Ouverture : on attend session restaurée + données chargées + premier rendu */
+  timer=setTimeout(reallyHide,MAX);
+  var t0=Date.now(),authAt=0,iv=setInterval(function(){
+    var ready=false;
+    try{ if(authReady){ if(!authAt)authAt=Date.now(); ready=!!window._alloDataLoaded||(Date.now()-authAt>1800); } }catch(_){}
+    if(ready||Date.now()-t0>MAX){clearInterval(iv);window.alloLoader.hide(500);}
+  },100);
+})();
+</script>
 <div class="app-shell" id="app">
 
   <!-- LOGIN -->
@@ -8148,6 +8188,7 @@ function finishLoginLocal() {
 }
 
 async function doLogin() {
+  let _alloLoginShown = false, _alloLoginEntered = false;
   // === SUPABASE AUTH (identifiant + mot de passe) ===
   if (typeof USE_SUPABASE !== 'undefined' && USE_SUPABASE && sb) {
     const rawId = (document.getElementById('loginId')?.value || '').trim();
@@ -8170,6 +8211,7 @@ async function doLogin() {
         return;
       }
       const uid = authData.user.id;
+      try { alloLoader.show(lang === 'en' ? 'Signing you in…' : 'Connexion en cours…'); _alloLoginShown = true; } catch (e) { window.__alloErr && window.__alloErr(e); }
       let { data: profile } = await sb.from('profiles').select('*').eq('id', uid).maybeSingle();
       if (!profile) {
         if (errEl) {
@@ -8216,6 +8258,7 @@ async function doLogin() {
       const returnAfterLogin = _authReturnView;
       await sbLoadAllIntoData();
       enterApp();
+      _alloLoginEntered = true;
       try { startOrderRealtime(); } catch (e) { window.__alloErr && window.__alloErr(e); }
       if (returnAfterLogin) resumeAfterAuth();
       return;
@@ -8226,6 +8269,8 @@ async function doLogin() {
     } finally {
       try { authBusy = false; } catch (e) { window.__alloErr && window.__alloErr(e); }
       try { if (typeof setAuthLoading==='function') setAuthLoading('login', false); } catch (e) { window.__alloErr && window.__alloErr(e); }
+      /* on laisse les chargements d'arrière-plan finir avant d'afficher l'accueil : plus de clignotement */
+      try { if (_alloLoginShown) alloLoader.hide(_alloLoginEntered ? 1200 : 0); } catch (e) { window.__alloErr && window.__alloErr(e); }
     }
   }
   // Aucun mode hors-ligne : Supabase est obligatoire pour se connecter.
