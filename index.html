@@ -4051,12 +4051,13 @@ html body input:focus::placeholder, html body textarea:focus::placeholder { opac
   window.alloLoader={
     show:function(m){if(!el)return;clearTimeout(timer);el.style.display='flex';shownAt=Date.now();setMsg(m);void el.offsetWidth;el.classList.remove('out');
       timer=setTimeout(reallyHide,MAX);}, /* sécurité : jamais bloqué */
-    hide:function(settle){if(!el)return;clearTimeout(timer);var wait=Math.max(settle||0,MIN-(Date.now()-shownAt),0);timer=setTimeout(reallyHide,wait);}
+    hide:function(settle){if(!el)return;clearTimeout(timer);var wait=Math.max(settle||0,(window._alloCachePainted?250:MIN)-(Date.now()-shownAt),0);timer=setTimeout(reallyHide,wait);}
   };
   /* Ouverture : on attend session restaurée + données chargées + premier rendu */
   timer=setTimeout(reallyHide,MAX);
   var t0=Date.now(),authAt=0,iv=setInterval(function(){
     var ready=false;
+    if(window._alloCachePainted){clearInterval(iv);window.alloLoader.hide(0);return;}
     try{ if(authReady){ if(!authAt)authAt=Date.now(); ready=!!window._alloDataLoaded||(Date.now()-authAt>1800); } }catch(_){}
     if(ready||Date.now()-t0>MAX){clearInterval(iv);window.alloLoader.hide(500);}
   },100);
@@ -4806,6 +4807,42 @@ async function alloRestoreAccount() {
     window._alloFromSnapshot = true;
     window._alloDataLoaded = true;
     window._alloNetDown = true;
+    return true;
+  } catch (e) { window.__alloErr && window.__alloErr(e); return false; }
+}
+
+/** Une session est-elle mémorisée sur cet appareil ? (retourne l'id du compte ou '') */
+function alloStoredSessionUserId() {
+  try {
+    for (let i = 0; i < localStorage.length; i++) {
+      const k = localStorage.key(i);
+      if (k && /^sb-.+-auth-token$/.test(k)) {
+        const v = JSON.parse(localStorage.getItem(k) || 'null');
+        const u = v && (v.user || (v.currentSession && v.currentSession.user));
+        if (u && u.id) return String(u.id);
+      }
+    }
+  } catch (_) {}
+  return '';
+}
+
+/** Démarrage à chaud : on affiche tout de suite le compte et les données gardés sur l'appareil ; les nouvelles données arrivent en arrière-plan. */
+async function alloWarmRestoreAccount() {
+  try {
+    const sid = alloStoredSessionUserId();
+    if (!sid) return false;
+    const snap = await alloSnap.get('account');
+    if (!snap || !snap.user || String(snap.user.id) !== sid) return false;
+    if (snap.user.role !== 'boutique' && snap.user.role !== 'entreprise') return false;
+    currentUser = snap.user;
+    const d = snap.data || {};
+    Object.keys(d).forEach(function (k) { data[k] = d[k]; });
+    try { const c = snap.cfg || {}; Object.keys(c).forEach(function (k) { if (adminConfig) adminConfig[k] = c[k]; }); } catch (_) {}
+    cart = [];
+    window._alloOfflineAccount = true;   // aucune écriture vers le serveur tant que les données ne sont pas fraîches
+    window._alloWarmAccount = true;
+    window._alloFromSnapshot = true;
+    window._alloDataLoaded = true;
     return true;
   } catch (e) { window.__alloErr && window.__alloErr(e); return false; }
 }
@@ -7755,13 +7792,27 @@ function init() {
     // restaurée en arrière-plan : un visiteur ne doit jamais être bloqué par Auth.
     authReady = false;
     currentUser = makeGuestUser();
-    try { enterApp(); } catch (e) { console.warn('[Allo] guest enterApp', e); }
-    // Affiche tout de suite le dernier catalogue connu (utile hors ligne ou réseau lent).
-    try {
-      alloSnap.get('catalog').then(function (snap) {
-        if (snap && alloApplySnapshot(snap)) { try { renderAll(); } catch (e) { window.__alloErr && window.__alloErr(e); } }
-      });
-    } catch (_) {}
+    const _hadSession = !!alloStoredSessionUserId();
+    function paintGuestFromCache() {
+      try { enterApp(); } catch (e) { console.warn('[Allo] guest enterApp', e); }
+      // Affiche tout de suite le dernier catalogue connu (utile hors ligne ou réseau lent).
+      try {
+        alloSnap.get('catalog').then(function (snap) {
+          if (snap && alloApplySnapshot(snap)) {
+            if (!_hadSession) window._alloCachePainted = true;   // visiteur : le cache suffit, pas d'écran de chargement
+            try { renderAll(); } catch (e) { window.__alloErr && window.__alloErr(e); }
+          }
+        });
+      } catch (_) {}
+    }
+    if (_hadSession) {
+      alloWarmRestoreAccount().then(function (ok) {
+        if (ok) {
+          try { enterApp(); } catch (e) { window.__alloErr && window.__alloErr(e); }
+          window._alloCachePainted = true;
+        } else { paintGuestFromCache(); }
+      }).catch(function () { paintGuestFromCache(); });
+    } else { paintGuestFromCache(); }
     setTimeout(function () {
       if (!window._alloDataLoaded) { window._alloDataLoaded = true; try { renderAll(); } catch (e) { window.__alloErr && window.__alloErr(e); } }
     }, 12000);
@@ -7769,6 +7820,17 @@ function init() {
     // Restaurer ensuite la session persistante de l'appareil/navigateur.
     try {
       sb.auth.getSession().then(async function(res) {
+        // Démarrage à chaud : la session n'existe plus (déconnexion ailleurs, expirée) -> retour visiteur proprement.
+        if (window._alloWarmAccount) {
+          const _s = res && res.data && res.data.session;
+          const _bad = !_s || !_s.user || String(_s.user.id) !== String(currentUser && currentUser.id);
+          if (_bad && navigator.onLine !== false && !alloNetErr(res)) {
+            window._alloWarmAccount = false; window._alloOfflineAccount = false; window._alloFromSnapshot = false;
+            try { clearTimeout(_alloSnapTimer); await alloSnap.del('account'); } catch (_) {}
+            ALLO_ACCOUNT_KEYS.forEach(function (k) { if (Array.isArray(data[k])) data[k] = []; });
+            currentUser = makeGuestUser();
+          }
+        }
         // Hors ligne : on rouvre le compte déjà connecté sur cet appareil avec ses dernières données.
         if (navigator.onLine === false || (!(res && res.data && res.data.session) && alloNetErr(res))) {
           if (await alloTryOfflineAccount()) return;
@@ -7822,10 +7884,19 @@ function init() {
           }
         }
         const ok = await sbLoadAllIntoData();
-        if (ok) console.log('[Allo] Données chargées depuis Supabase après restauration de session');
+        if (ok) {
+          console.log('[Allo] Données chargées depuis Supabase après restauration de session');
+          if (window._alloWarmAccount) { window._alloWarmAccount = false; window._alloOfflineAccount = false; window._alloFromSnapshot = false; }
+        }
         if (!currentUser) currentUser = makeGuestUser();
         authReady = true;
-        try { enterApp(); } catch (e) { console.warn('[Allo] enterApp', e); }
+        try {
+          // L'écran est déjà affiché depuis le cache : on reste sur la page où la personne se trouve.
+          const _av = document.querySelector('.view.active');
+          if (window._alloCachePainted && _av && _av.id && _av.id.indexOf('view-') === 0) window._alloKeepView = _av.id.slice(5);
+          enterApp();
+        } catch (e) { console.warn('[Allo] enterApp', e); }
+        window._alloKeepView = null;
 
         // Une action privée éventuellement cliquée pendant la restauration est
         // rejouée maintenant que l'on sait si une session existe réellement.
@@ -10478,7 +10549,7 @@ function enterApp() {
 
   buildNav();
   // switchView() appelle déjà renderAll() : un second rendu ici faisait redessiner l'écran deux fois.
-  switchView('home');
+  { const _kv = window._alloKeepView; window._alloKeepView = null; switchView(_kv || 'home'); }
   try { updateAllBadges(); } catch (e) { window.__alloErr && window.__alloErr(e); }
   try { ensureProfileCompletion(false); } catch (e) { window.__alloErr && window.__alloErr(e); }
   try { startOrderRealtime(); } catch (e) { window.__alloErr && window.__alloErr(e); }
@@ -11491,9 +11562,17 @@ function setCatalogCat(cat) {
 
 // Ne touche pas au DOM si la grille est déjà identique (évite que les produits disparaissent/réapparaissent).
 function alloSetHomeHtml(el, html) {
-  if (el._alloLastHtml === html && el._alloLastDom === el.innerHTML) return false;
+  if (el._alloLastHtml === html) {
+    if (el._alloLastDom === el.innerHTML) return false;
+    // Même contenu : d'autres modules ont seulement retouché les cartes (badges, compteurs). On garde l'écran tel quel.
+    try {
+      const n = el.querySelectorAll('.product-card').length;
+      if (n && n === el._alloLastCards && !el.querySelector('.allo-sk-grid, .empty')) return false;
+    } catch (_) {}
+  }
   el.innerHTML = html;
   el._alloLastHtml = html;
+  try { el._alloLastCards = el.querySelectorAll('.product-card').length; } catch (_) {}
   return true;
 }
 
