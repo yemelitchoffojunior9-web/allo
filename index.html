@@ -37,7 +37,12 @@ window.alloErrors=function(){try{console.table(L)}catch (_) { window.__alloErr &
 <meta name="apple-mobile-web-app-title" content="Allo">
 <title>Allo — Tout devient possible</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="preconnect" href="https://cdn.jsdelivr.net">
+<link rel="preconnect" href="https://wjtlqvtxywqgcrppiybs.supabase.co" crossorigin>
+<link rel="preload" as="script" href="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2">
+<link rel="preload" as="style" href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;500;600;700;800;900&display=swap" onload="this.onload=null;this.rel='stylesheet'">
+<noscript><link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;500;600;700;800;900&display=swap" rel="stylesheet"></noscript>
 <style>
 :root {
   --bg-outer: #03143a;
@@ -7805,14 +7810,22 @@ function init() {
         });
       } catch (_) {}
     }
+    // Premier affichage seulement quand TOUS les scripts de la page sont chargés : sinon la grille est dessinée une première
+    // fois sans les derniers modules (bouton ⋮ des cartes…) puis redessinée, ce qui faisait clignoter l'écran.
+    function alloAfterParse(fn) {
+      if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', function () { fn(); }, { once: true });
+      else fn();
+    }
     if (_hadSession) {
       alloWarmRestoreAccount().then(function (ok) {
-        if (ok) {
-          try { enterApp(); } catch (e) { window.__alloErr && window.__alloErr(e); }
-          window._alloCachePainted = true;
-        } else { paintGuestFromCache(); }
-      }).catch(function () { paintGuestFromCache(); });
-    } else { paintGuestFromCache(); }
+        alloAfterParse(function () {
+          if (ok) {
+            try { enterApp(); } catch (e) { window.__alloErr && window.__alloErr(e); }
+            window._alloCachePainted = true;
+          } else { paintGuestFromCache(); }
+        });
+      }).catch(function () { alloAfterParse(paintGuestFromCache); });
+    } else { alloAfterParse(paintGuestFromCache); }
     setTimeout(function () {
       if (!window._alloDataLoaded) { window._alloDataLoaded = true; try { renderAll(); } catch (e) { window.__alloErr && window.__alloErr(e); } }
     }, 12000);
@@ -16318,7 +16331,7 @@ function doSearch() {
   const sortSel = document.getElementById('searchSort')?.value || 'relevance';
   const catFilter = document.getElementById('searchCat')?.value || '';
 
-  if (!q && !maxPrice && !catFilter && searchFilter === 'all' && !window._catalogRegion) {
+  if (!q && !maxPrice && !catFilter && searchFilter === 'all' && !window._catalogRegion && !(window.alloSearchExtraActive && window.alloSearchExtraActive())) {
     window._searchPage = 1;
     el.innerHTML = window.alloSearchHome ? window.alloSearchHome() : `<div class="empty">${t('searchTypeHint')}</div>`;
     return;
@@ -16326,7 +16339,7 @@ function doSearch() {
 
   // Boutiques (cap 20) — filtre léger
   let shops = [];
-  if (searchFilter !== 'products') {
+  if (searchFilter !== 'products' && !(!q && window.alloSearchExtraActive && window.alloSearchExtraActive())) {
     const allShops = (data.shops || []).filter(s => {
       if (currentUser && currentUser.role === 'client') {
         return s.companyId === currentUser.companyId;
@@ -33392,5 +33405,205 @@ input:not([type=checkbox]):not([type=radio]):not([type=range]):focus,select:focu
 @keyframes vipIn{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
 @media (prefers-reduced-motion:reduce){.view.active{animation:none}}
 </style>
+<style id="alloSearchPlusCss">
+.sp-chips{display:flex;gap:8px;flex-wrap:wrap;padding:2px 0 10px}
+.sp-chip{border:1px solid rgba(150,205,255,.38);background:rgba(255,255,255,.07);color:#d6e8ff;border-radius:999px;padding:7px 13px;font:inherit;font-size:12px;font-weight:800;letter-spacing:.3px;cursor:pointer}
+.sp-chip.on{background:linear-gradient(135deg,#1a62ee,#14c98a);border-color:rgba(255,255,255,.6);color:#fff;box-shadow:0 6px 16px rgba(20,224,150,.30),inset 0 1px 0 rgba(255,255,255,.4)}
+.sp-chip:active{transform:scale(.97)}
+.sp-dym{margin:4px 0 12px;padding:10px 14px;border-radius:14px;background:rgba(20,224,150,.10);border:1px solid rgba(40,235,170,.4);color:#dff7ec;font-size:13px;font-weight:700}
+.sp-dym-btn{border:0;background:none;color:#52f0b6;font:inherit;font-weight:900;text-decoration:underline;cursor:pointer;padding:0}
+</style>
+<script id="alloSearchPlus">
+/* Recherche + : tolérance aux fautes de frappe, filtres rapides (stock, promo, note, certifié), « Vous vouliez dire ». */
+(function(){
+'use strict';
+function err(e){try{window.__alloErr&&window.__alloErr(e);}catch(_){}}
+function en(){try{return lang==='en';}catch(_){return false;}}
+function T(f,e){return en()?e:f;}
+function N(s){try{return window.alloNormSearch?window.alloNormSearch(s):String(s==null?'':s).toLowerCase();}catch(_){return String(s||'').toLowerCase();}}
+
+/* ---------- distance d'édition (Damerau borné) ---------- */
+function dl(a,b,max){
+  var la=a.length,lb=b.length;
+  if(Math.abs(la-lb)>max)return max+1;
+  var p2=null,p1=new Array(lb+1),c=new Array(lb+1),i,j;
+  for(j=0;j<=lb;j++)p1[j]=j;
+  for(i=1;i<=la;i++){
+    c[0]=i;var mn=i;
+    for(j=1;j<=lb;j++){
+      var cost=a.charCodeAt(i-1)===b.charCodeAt(j-1)?0:1;
+      var v=Math.min(p1[j]+1,c[j-1]+1,p1[j-1]+cost);
+      if(p2&&i>1&&j>1&&a.charCodeAt(i-1)===b.charCodeAt(j-2)&&a.charCodeAt(i-2)===b.charCodeAt(j-1))v=Math.min(v,p2[j-2]+1);
+      c[j]=v;if(v<mn)mn=v;
+    }
+    if(mn>max)return max+1;
+    p2=p1;p1=c;c=new Array(lb+1);
+  }
+  return p1[lb];
+}
+function thr(len){return len<4?0:(len<=5?1:2);}
+function words(s){var o=[],seen={};String(s||'').split(' ').forEach(function(w){if(w.length>=3&&!seen[w]){seen[w]=1;o.push(w);}});return o;}
+function near(list,t,th){
+  for(var i=0;i<list.length;i++){
+    var w=list[i];
+    if(w.charCodeAt(0)!==t.charCodeAt(0))continue;
+    if(Math.abs(w.length-t.length)<=th&&dl(t,w,th)<=th)return true;
+    if(t.length>=5&&w.length>t.length&&dl(t,w.slice(0,t.length),th)<=th)return true; /* mot en cours de frappe */
+  }
+  return false;
+}
+function fuzzyBest(item,t){
+  if(!t||t.length<4)return 0;
+  var th=thr(t.length);
+  if(!item._fwn)item._fwn=words((item.nameL||'')+' '+(item.rawL||''));
+  if(near(item._fwn,t,th))return 45;
+  if(!item._fwh)item._fwh=words(item.hay||'');
+  if(near(item._fwh,t,th))return 18;
+  return 0;
+}
+
+/* ---------- score de pertinence : version d'origine + repli tolérant ---------- */
+window.scoreProductMatch=function(item,tokens,fullQ){
+  if(!fullQ)return 1;
+  var nameL=item.nameL,rawL=item.rawL,hay=item.hay;
+  var alts=window.alloSearchAlts||function(t){return[t];};
+  var has=window.alloHas||function(h,a){return h.indexOf(a)>-1;};
+  if(nameL===fullQ||rawL===fullQ)return 1000;
+  if(nameL.startsWith(fullQ)||rawL.startsWith(fullQ))return 800;
+  if(nameL.includes(fullQ)||rawL.includes(fullQ))return 500;
+  var score=0;
+  for(var i=0;i<tokens.length;i++){
+    var t=tokens[i];if(!t)continue;
+    var list=alts(t),best=0;
+    for(var j=0;j<list.length&&best<120;j++){
+      var a=list[j],exact=j>0;
+      if(nameL.startsWith(a)||rawL.startsWith(a))best=Math.max(best,120);
+      else if(has(nameL,a,exact)||has(rawL,a,exact))best=Math.max(best,60);
+      else if(has(hay,a,exact))best=Math.max(best,25);
+    }
+    if(!best)best=fuzzyBest(item,t);
+    if(!best)return 0;
+    score+=best;
+  }
+  return score||0;
+};
+
+/* ---------- filtres rapides ---------- */
+window._searchExtra=window._searchExtra||{};
+window.alloSearchExtraActive=function(){var e=window._searchExtra||{};return !!(e.inStock||e.promo||e.minRating||e.certified);};
+var _getList=window.getSearchableProductList;
+var _flt=false;
+function ratingMap(){
+  var m={};try{(data.reviews||[]).forEach(function(r){var k=String(r.productId),o=m[k]||(m[k]={s:0,n:0});o.s+=Number(r.stars)||0;o.n++;});}catch(e){err(e);}
+  return m;
+}
+function hasPromo(p){
+  try{if(isProductPromoActive(p))return true;}catch(_){}
+  try{return (p.variants||[]).some(function(v){return isVariantPromoActive(v);});}catch(_){return false;}
+}
+window.getSearchableProductList=function(){
+  var list=_getList.apply(this,arguments);
+  if(!_flt||!window.alloSearchExtraActive())return list;
+  var e=window._searchExtra,rm=e.minRating?ratingMap():null;
+  return list.filter(function(it){
+    var p=it.p;
+    if(e.inStock){try{if(!(getProductAvailableStock(p)>0))return false;}catch(_){}}
+    if(e.promo&&!hasPromo(p))return false;
+    if(e.certified){try{if(!isShopCertified(p.shopId))return false;}catch(_){return false;}}
+    if(rm){var o=rm[String(p.id)];if(!o||o.n===0||(o.s/o.n)<e.minRating)return false;}
+    return true;
+  });
+};
+var _spo=window.searchProductsOptimized;
+window.searchProductsOptimized=function(){
+  _flt=true;
+  try{return _spo.apply(this,arguments);}finally{_flt=false;}
+};
+
+/* ---------- barre de filtres rapides ---------- */
+var CHIPS=[
+  {k:'inStock',f:'✅ En stock',e:'✅ In stock'},
+  {k:'promo',f:'🏷️ Promo',e:'🏷️ Deals'},
+  {k:'minRating',v:4,f:'⭐ 4+',e:'⭐ 4+'},
+  {k:'certified',f:'✔ Certifiées',e:'✔ Verified'}
+];
+function chipsHTML(){
+  var ex=window._searchExtra||{};
+  return CHIPS.map(function(c){
+    var on=c.v?ex[c.k]===c.v:!!ex[c.k];
+    return '<button type="button" class="sp-chip'+(on?' on':'')+'" data-spk="'+c.k+'"'+(c.v?' data-spv="'+c.v+'"':'')+' aria-pressed="'+(on?'true':'false')+'">'+(en()?c.e:c.f)+'</button>';
+  }).join('');
+}
+function ensureChips(){
+  var bar=document.getElementById('searchFiltersBar');if(!bar)return;
+  var row=document.getElementById('searchChipsRow');
+  if(!row){row=document.createElement('div');row.id='searchChipsRow';row.className='sp-chips';bar.parentNode.insertBefore(row,bar.nextSibling);}
+  var h=chipsHTML();if(row.getAttribute('data-h')!==h){row.innerHTML=h;row.setAttribute('data-h',h);}
+}
+var _ens=window.ensureSearchFiltersBar;
+window.ensureSearchFiltersBar=function(){var r=_ens.apply(this,arguments);try{ensureChips();}catch(e){err(e);}return r;};
+document.addEventListener('click',function(ev){
+  var b=ev.target.closest&&ev.target.closest('.sp-chip');if(b){
+    var k=b.getAttribute('data-spk'),v=b.getAttribute('data-spv'),ex=window._searchExtra=window._searchExtra||{};
+    if(v){ex[k]=ex[k]===Number(v)?0:Number(v);}else{ex[k]=!ex[k];}
+    window._searchPage=1;
+    try{ensureChips();}catch(e){err(e);}
+    try{doSearch();}catch(e){err(e);}
+    return;
+  }
+  var d=ev.target.closest&&ev.target.closest('.sp-dym-btn');if(d){
+    var inp=document.getElementById('searchInput');if(inp){inp.value=d.getAttribute('data-q')||'';}
+    window._searchPage=1;try{doSearch();}catch(e){err(e);}
+  }
+});
+
+/* ---------- « Vous vouliez dire … » ---------- */
+var vocab=null,vocabKey='';
+function buildVocab(){
+  var list;try{list=_getList();}catch(_){list=[];}
+  var key=list.length+'|'+(list[0]&&list[0].p&&list[0].p.id);
+  if(vocab&&vocabKey===key)return vocab;
+  var m={};
+  list.forEach(function(it){words(it.nameL+' '+(it.rawL||'')).forEach(function(w){m[w]=(m[w]||0)+1;});});
+  vocab=m;vocabKey=key;return m;
+}
+function didYouMean(q){
+  var toks=N(q).split(' ').filter(Boolean);if(!toks.length)return '';
+  var V=buildVocab(),keys=Object.keys(V),changed=false;
+  var out=toks.map(function(t){
+    if(t.length<4)return t;
+    if(V[t]||keys.some(function(w){return w.length>t.length&&w.indexOf(t)===0;}))return t;
+    var th=thr(t.length),best='',bd=9,bc=0;
+    for(var i=0;i<keys.length;i++){
+      var w=keys[i];
+      if(Math.abs(w.length-t.length)>th)continue;
+      var d=dl(t,w,th);
+      if(d<=th&&(d<bd||(d===bd&&V[w]>bc))){best=w;bd=d;bc=V[w];}
+    }
+    if(best){changed=true;return best;}
+    return t;
+  });
+  return changed?out.join(' '):'';
+}
+var _ds=window.doSearch;
+window.doSearch=function(){
+  var r=_ds.apply(this,arguments);
+  try{
+    var el=document.getElementById('searchResults'),inp=document.getElementById('searchInput');
+    if(el&&inp){
+      var q=(inp.value||'').trim();
+      var old=el.querySelector('.sp-dym');if(old)old.remove();
+      if(q.length>=4&&!el.querySelector('.product-card,.shop-card,.pc-compact')){
+        var s=didYouMean(q);
+        if(s&&s!==N(q)&&(function(){try{return _spo({q:s,pageSize:12}).total>0;}catch(_){return false;}})()){
+          el.insertAdjacentHTML('afterbegin','<div class="sp-dym">'+T('Vous vouliez dire','Did you mean')+' <button type="button" class="sp-dym-btn" data-q="'+s.replace(/"/g,'&quot;')+'">'+s.replace(/</g,'&lt;')+'</button> ?</div>');
+        }
+      }
+    }
+  }catch(e){err(e);}
+  return r;
+};
+})();
+</script>
 </body>
 </html>
