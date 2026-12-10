@@ -4177,11 +4177,13 @@ html body input:focus::placeholder, html body textarea:focus::placeholder { opac
       <div class="header-right">
         <!-- langue retirée du header (reste sur login + compte) -->
         <div class="header-icon-btn show" id="catHeaderBtn" onclick="openCategoryPicker()" title="Catégories">📑</div>
+        <div class="header-nav-btn" id="centreHeaderBtn" role="button" tabindex="0" onclick="switchView('centre')" title="Centre" aria-label="Centre" style="display:none"><span class="hico">🏛️</span><span class="hlbl">Centre</span></div>
         <div class="header-nav-btn" id="shopsHeaderBtn" onclick="switchView('shops')" title="Boutiques" aria-label="Boutiques"><span class="hico">🏪</span><span class="hlbl" id="shopsHeaderLbl">Boutiques</span></div>
         <div class="header-nav-btn" id="companiesHeaderBtn" onclick="switchView('client-space')" title="Entreprises" aria-label="Entreprises"><span class="hico">🏢</span><span class="hlbl" id="companiesHeaderLbl">Entreprises</span></div>
         <div class="header-icon-btn show" id="searchHeaderBtn" onclick="switchView('search')" title="Recherche" aria-label="Recherche">🔍</div>
         <div class="header-icon-btn notif-bell" id="notifHeaderBtn" onclick="switchView('notifs')" title="Notifications" style="display:none">🔔<span class="n-badge" id="notifBadge" style="display:none">0</span></div>
         <div class="header-icon-btn" id="msgHeaderBtn" onclick="switchView('messages')" title="Messages">💬</div>
+        <div class="header-nav-btn" id="commHeaderBtn" role="button" tabindex="0" onclick="switchView('comm')" title="Communication" aria-label="Communication" style="display:none"><span class="hico">💬</span><span class="hlbl">Communication</span><span class="n-badge" id="commHeaderBadge" style="display:none"></span></div>
 <div class="wallet-chip" id="walletChip" onclick="switchView('wallet')"><span class="hico">💰</span><span id="walletChipAmount">0</span></div>
       </div>
 
@@ -4287,6 +4289,8 @@ html body input:focus::placeholder, html body textarea:focus::placeholder { opac
       </div>
 
       <!-- SHOPS BROWSER (for Utilisateur) -->
+      <div class="view" id="view-centre"></div>
+      <div class="view" id="view-comm"></div>
       <div class="view" id="view-shops">
         <div class="section-head">
           <h2><span class="bar"></span> Boutiques</h2>
@@ -33603,6 +33607,214 @@ window.doSearch=function(){
   }catch(e){err(e);}
   return r;
 };
+})();
+</script>
+<style id="alloHubCss">
+/* ===== Barre du haut : Centre + Communication (les 4 anciens boutons restent en coulisses pour leur logique) ===== */
+#shopsHeaderBtn,#companiesHeaderBtn,#msgHeaderBtn,#notifHeaderBtn{display:none!important}
+header.top #centreHeaderBtn{background:linear-gradient(180deg,#4a90ff 0%,#1d9f95 100%)!important}
+header.top #commHeaderBtn{background:linear-gradient(180deg,#42e8a6 0%,#0f9a6a 100%)!important}
+header.top #centreHeaderBtn::after{content:'Centre'}
+header.top #commHeaderBtn::after{content:'Communication';letter-spacing:-.15px}
+html[lang="en"] header.top #centreHeaderBtn::after{content:'Hub'}
+html[lang="en"] header.top #commHeaderBtn::after{content:'Messaging'}
+header.top .header-right>#centreHeaderBtn,header.top .header-right>#commHeaderBtn{max-width:74px!important}
+header.top #commHeaderBtn .n-badge{position:absolute;top:2px!important;right:2px!important;min-width:16px;height:16px;font-size:9px;line-height:16px;padding:0 4px;background:#e5304f;color:#fff;border-radius:999px;justify-content:center;align-items:center;box-shadow:0 0 0 2px rgba(5,25,70,.9)}
+header.top #commHeaderBtn::after{font-size:6.8px!important;letter-spacing:-.2px!important}
+
+/* ===== Pages Centre / Communication : fixes, sans défilement ===== */
+#view-centre.active,#view-comm.active{display:flex;flex-direction:column;position:absolute;inset:0;padding:8px 12px 84px;overflow:hidden;box-sizing:border-box}
+.hub{flex:1;min-height:0;display:flex;flex-direction:column;gap:10px;width:100%;max-width:900px;margin:0 auto}
+.hub *{box-sizing:border-box}
+.hub-bar{position:relative;display:flex;align-items:center;justify-content:space-between;gap:10px;flex:none;min-height:40px;padding:0 2px}
+.hub-bar h2{margin:0;font-size:20px;line-height:1.1;font-weight:900;letter-spacing:.4px;color:#fff;text-transform:none}
+.hub-grid{flex:1;min-height:0;display:grid;gap:12px;grid-template-columns:1fr;grid-auto-rows:minmax(0,1fr)}
+@media (min-width:640px){.hub-grid.hub-n2{grid-template-columns:1fr 1fr}}
+.hub-card{position:relative;display:flex;flex-direction:column;align-items:flex-start;justify-content:space-between;gap:8px;min-height:0;min-width:0;padding:16px 18px;border:1px solid rgba(255,255,255,.22);border-radius:26px;color:#fff;text-align:left;cursor:pointer;
+  box-shadow:0 12px 26px rgba(0,0,0,.28),inset 0 1px 0 rgba(255,255,255,.22);transition:transform .18s ease,box-shadow .18s ease;-webkit-tap-highlight-color:transparent;outline:0}
+.hub-card::before{content:"";position:absolute;right:-70px;bottom:-70px;width:200px;height:200px;border-radius:50%;background:rgba(255,255,255,.07);pointer-events:none}
+.hub-blue{background:linear-gradient(150deg,#1d63e8 0%,#0c3596 62%,#082466 100%)}
+.hub-green{background:linear-gradient(150deg,#13b885 0%,#0a7a58 62%,#064b3a 100%)}
+.hub-ico{width:clamp(46px,9vh,62px);height:clamp(46px,9vh,62px);border-radius:20px;background:rgba(255,255,255,.16);border:1px solid rgba(255,255,255,.28);display:grid;place-items:center;flex:none}
+.hub-ico svg{width:55%;height:55%;stroke:#fff;fill:none;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+.hub-mid{display:flex;flex-direction:column;gap:3px;min-width:0}
+.hub-card h3{margin:0;font-size:clamp(21px,3.6vh,27px);line-height:1.15;font-weight:900;letter-spacing:.2px;color:#fff;text-shadow:none;display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.hub-unread{font-size:12.5px;font-weight:800;color:#fff;opacity:.9}
+.hub-cta{display:inline-flex;align-items:center;gap:8px;padding:0 18px;border-radius:999px;background:rgba(255,255,255,.18);border:1px solid rgba(255,255,255,.35);font-size:13.5px;font-weight:800;letter-spacing:.2px;min-height:44px}
+.hub-cta i{font-style:normal;transition:transform .18s ease}
+.hub-badge{min-width:26px;height:26px;padding:0 8px;border-radius:999px;background:#fff;color:#0a2d7a;font-size:13px;font-weight:900;display:inline-flex;align-items:center;justify-content:center;box-shadow:0 3px 10px rgba(0,0,0,.25)}
+.hub-badge[hidden]{display:none}
+.hub-card:focus-visible{outline:3px solid #fff;outline-offset:3px}
+.hub-card:active{transform:scale(.988)}
+@media (hover:hover){.hub-card:hover{transform:translateY(-2px);box-shadow:0 18px 34px rgba(0,0,0,.34),inset 0 1px 0 rgba(255,255,255,.26)}.hub-card:hover .hub-cta i{transform:translateX(4px)}}
+@media (prefers-reduced-motion:reduce){.hub-card,.hub-cta i{transition:none}}
+.hub-empty{padding:22px;border-radius:22px;background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.16);color:#dbe9ff;font-size:14px}
+/* bouton « ? » et bulle d'information */
+.hub-q{position:absolute;top:12px;right:12px;z-index:3;width:30px;height:30px;padding:0;border-radius:50%;border:1.5px solid rgba(255,255,255,.55);background:rgba(255,255,255,.14);color:#fff;font:900 15px/1 'Montserrat',sans-serif;display:grid;place-items:center;cursor:pointer;-webkit-tap-highlight-color:transparent}
+.hub-q::after{content:"";position:absolute;inset:-9px}
+.hub-q:active{transform:scale(.92)}
+.hub-q[aria-expanded="true"]{background:#fff;color:#0a2d7a}
+.hub-q-page{position:static;flex:none;border-color:rgba(160,205,255,.6);background:rgba(255,255,255,.1)}
+.hub-pop{position:absolute;z-index:6;top:50px;right:10px;width:min(270px,calc(100% - 20px));padding:12px 14px;border-radius:16px;background:rgba(4,18,58,.97);border:1px solid rgba(130,195,255,.4);box-shadow:0 14px 30px rgba(0,0,0,.5);color:#e6f0ff;font-size:13px;line-height:1.45;font-weight:600;text-align:left;animation:hubPop .15s ease-out}
+.hub-pop[hidden]{display:none}
+.hub-pop::before{content:"";position:absolute;top:-6px;right:20px;width:11px;height:11px;transform:rotate(45deg);background:rgba(4,18,58,.97);border-left:1px solid rgba(130,195,255,.4);border-top:1px solid rgba(130,195,255,.4)}
+.hub-pop-page{top:46px;right:0;left:auto;width:min(300px,100%)}
+.hub-pop b{color:#fff;font-weight:900;font-size:13.5px}
+@keyframes hubPop{from{opacity:0;transform:translateY(-4px)}to{opacity:1;transform:none}}
+@media (prefers-reduced-motion:reduce){.hub-pop{animation:none}}
+</style>
+<script id="alloHub">
+/* Centre (Boutiques + Entreprises) et Communication (Messages + Notifications) : regroupe les accès existants, sans rien supprimer. */
+(function(){
+'use strict';
+function err(e){try{window.__alloErr&&window.__alloErr(e);}catch(_){}}
+function en(){try{return lang==='en';}catch(_){return false;}}
+function T(f,e){return en()?e:f;}
+function $(id){return document.getElementById(id);}
+
+/* ---- ce que la personne a le droit de voir : on lit l'état des boutons d'origine (rôles et permissions inchangés) ---- */
+function shown(id){
+  var el=$(id);if(!el)return false;
+  if(id==='msgHeaderBtn')return el.classList.contains('show');
+  return !!el.style.display&&el.style.display!=='none';
+}
+function can(){return{shops:shown('shopsHeaderBtn'),comps:shown('companiesHeaderBtn'),msgs:shown('msgHeaderBtn'),notifs:shown('notifHeaderBtn')};}
+function setDisp(el,v){if(el&&el.style.display!==v)el.style.display=v;}
+function unread(kind){
+  try{
+    if(kind==='msgs')return typeof countUnreadMessages==='function'?(Number(countUnreadMessages())||0):0;
+    return typeof countUnreadNotifs==='function'?(Number(countUnreadNotifs())||0):0;
+  }catch(e){err(e);return 0;}
+}
+function fmt(n){return n>99?'99+':String(n);}
+
+/* ---- boutons de la barre : visibles si au moins un des deux accès d'origine l'est ---- */
+function sync(){
+  try{
+    var c=can(),a=$('centreHeaderBtn'),b=$('commHeaderBtn');
+    setDisp(a,(c.shops||c.comps)?'flex':'none');
+    setDisp(b,(c.msgs||c.notifs)?'flex':'none');
+    refreshCounters();
+  }catch(e){err(e);}
+}
+function refreshCounters(){
+  var c=can(),m=c.msgs?unread('msgs'):0,n=c.notifs?unread('notifs'):0,tot=m+n;
+  var hb=$('commHeaderBadge');
+  if(hb){var v=tot>0?fmt(tot):'';if(hb.textContent!==v)hb.textContent=v;setDisp(hb,tot>0?'flex':'none');}
+  document.querySelectorAll('[data-hubc]').forEach(function(el){
+    var k=el.getAttribute('data-hubc'),cnt=k==='msgs'?m:n;
+    if(el.classList.contains('hub-badge')){el.textContent=fmt(cnt);el.hidden=!(cnt>0);}
+    else{
+      var txt=cnt>0?(k==='msgs'?(cnt+' '+T(cnt>1?'messages non lus':'message non lu',cnt>1?'unread messages':'unread message')):(cnt+' '+T(cnt>1?'notifications non lues':'notification non lue',cnt>1?'unread notifications':'unread notification'))):(k==='msgs'?T('Aucun message non lu','No unread messages'):T('Aucune notification non lue','No unread notifications'));
+      if(el.textContent!==txt)el.textContent=txt;
+    }
+  });
+}
+
+/* ---- pages : tout tient à l'écran, les explications sont derrière un « ? » ---- */
+var ICON={
+  shop:'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9l1.5-5h15L21 9"/><path d="M4 9v11h16V9"/><path d="M9 20v-6h6v6"/><path d="M3 9a3 3 0 006 0 3 3 0 006 0 3 3 0 006 0"/></svg>',
+  firm:'<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="3" width="14" height="18" rx="1.5"/><path d="M9 7h2M13 7h2M9 11h2M13 11h2M9 15h2M13 15h2"/><path d="M10 21v-3h4v3"/></svg>',
+  chat:'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 12a8 8 0 01-11.6 7.1L4 20l1-4.6A8 8 0 1121 12z"/><path d="M8.5 11h7M8.5 14h4"/></svg>',
+  bell:'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 16v-5a6 6 0 1112 0v5l1.5 2h-15L6 16z"/><path d="M10 20a2 2 0 004 0"/></svg>'
+};
+function qbtn(extra){return '<button type="button" class="hub-q'+(extra||'')+'" aria-label="'+T('Informations','Information')+'" aria-expanded="false">?</button>';}
+function card(o){
+  return '<div class="hub-card '+o.cls+'" role="button" tabindex="0" data-go="'+o.go+'" aria-label="'+o.title+'">'
+    +qbtn()+'<div class="hub-pop" role="tooltip" hidden>'+o.desc+'</div>'
+    +'<span class="hub-ico">'+o.icon+'</span>'
+    +'<div class="hub-mid"><h3>'+o.title+(o.badge?' <span class="hub-badge" data-hubc="'+o.badge+'" hidden>0</span>':'')+'</h3>'
+    +(o.badge?'<span class="hub-unread" data-hubc="'+o.badge+'"></span>':'')+'</div>'
+    +'<span class="hub-cta">'+o.cta+' <i aria-hidden="true">→</i></span></div>';
+}
+function page(title,infoTitle,infoSub,cards){
+  return '<div class="hub"><div class="hub-bar"><h2>'+title+'</h2>'+qbtn(' hub-q-page')
+    +'<div class="hub-pop hub-pop-page" role="tooltip" hidden><b>'+infoTitle+'</b><br>'+infoSub+'</div></div>'
+    +(cards.length?'<div class="hub-grid hub-n'+cards.length+'">'+cards.join('')+'</div>':'<div class="hub-empty">'+T('Connectez-vous pour accéder à ces espaces.','Sign in to access these areas.')+'</div>')+'</div>';
+}
+function renderCentre(){
+  var el=$('view-centre');if(!el)return;var c=can(),cs=[];
+  if(c.shops)cs.push(card({cls:'hub-blue',go:'shops',icon:ICON.shop,title:T('Boutiques','Shops'),
+    desc:T('Découvrez les boutiques, explorez les produits et trouvez tout ce dont vous avez besoin.','Discover shops, explore products and find everything you need.'),cta:T('Explorer les boutiques','Explore shops')}));
+  if(c.comps)cs.push(card({cls:'hub-green',go:'client-space',icon:ICON.firm,title:T('Entreprises','Companies'),
+    desc:T('Découvrez les entreprises, leurs services et leurs activités.','Discover companies, their services and their activities.'),cta:T('Explorer les entreprises','Explore companies')}));
+  el.innerHTML=page(T('Centre','Hub'),T('Bienvenue dans votre Centre','Welcome to your Hub'),T('Retrouvez tous les espaces commerciaux d’Allo en un seul endroit.','Find all of Allo’s business areas in one place.'),cs);
+}
+function renderComm(){
+  var el=$('view-comm');if(!el)return;var c=can(),cs=[];
+  if(c.msgs)cs.push(card({cls:'hub-blue',go:'messages',icon:ICON.chat,badge:'msgs',title:T('Messages','Messages'),
+    desc:T('Retrouvez vos conversations et échangez avec les vendeurs, les clients et les autres membres de la communauté Allo.','Find your conversations and chat with sellers, customers and other members of the Allo community.'),cta:T('Accéder aux messages','Open messages')}));
+  if(c.notifs)cs.push(card({cls:'hub-green',go:'notifs',icon:ICON.bell,badge:'notifs',title:T('Notifications','Notifications'),
+    desc:T('Consultez vos alertes, vos actualités et toutes les informations importantes concernant votre activité sur Allo.','Check your alerts, news and all the important information about your activity on Allo.'),cta:T('Voir les notifications','View notifications')}));
+  el.innerHTML=page(T('Communication','Communication'),T('Votre espace de communication','Your communication space'),T('Restez connecté et ne manquez aucune information importante sur Allo.','Stay connected and never miss important information on Allo.'),cs);
+  refreshCounters();
+}
+/* bulles « ? » : une seule ouverte à la fois, fermées par un clic ailleurs, Échap ou changement de page */
+function closePops(except){
+  document.querySelectorAll('.hub-pop:not([hidden])').forEach(function(p){
+    if(p===except)return;p.hidden=true;
+    var q=p.parentNode&&p.parentNode.querySelector('.hub-q');if(q)q.setAttribute('aria-expanded','false');
+  });
+}
+function togglePop(q){
+  var pop=q.parentNode.querySelector('.hub-pop');if(!pop)return;
+  var open=pop.hidden;closePops(open?pop:null);
+  pop.hidden=!open;q.setAttribute('aria-expanded',open?'true':'false');
+}
+
+/* ---- navigation : on enveloppe switchView sans toucher à la logique d'origine ---- */
+var CUR={shops:'centreHeaderBtn','client-space':'centreHeaderBtn',centre:'centreHeaderBtn',messages:'commHeaderBtn',notifs:'commHeaderBtn',comm:'commHeaderBtn'};
+function markCurrent(v){
+  ['centreHeaderBtn','commHeaderBtn'].forEach(function(id){var b=$(id);if(b)b.classList.remove('is-current');});
+  var id=CUR[v],b=id&&$(id);if(b)b.classList.add('is-current');
+}
+var _sv=window.switchView;
+if(typeof _sv==='function'){
+  window.switchView=switchView=function(v){
+    if(v==='comm'){
+      try{if(!isLoggedIn()){requireAuth(T('Connectez-vous pour ouvrir votre espace de communication.','Sign in to open your communication space.'),'messages');return;}}catch(e){err(e);}
+    }
+    try{closePops();}catch(e){err(e);}
+    var r=_sv.apply(this,arguments);
+    try{
+      if(v==='centre')renderCentre();else if(v==='comm')renderComm();
+      markCurrent(v);
+    }catch(e){err(e);}
+    return r;
+  };
+}
+
+/* ---- compteurs : mis à jour dès que l'application recalcule ses badges, et toutes les 3 s sur la page Communication ---- */
+['updateAllBadges','updateNotifBadge'].forEach(function(n){
+  var f=window[n];
+  if(typeof f==='function'){window[n]=function(){var r=f.apply(this,arguments);try{refreshCounters();}catch(e){err(e);}return r;};}
+});
+setInterval(function(){var v=$('view-comm');if(v&&v.classList.contains('active'))refreshCounters();},3000);
+
+/* ---- clics sur les cartes, clavier, et surveillance des droits ---- */
+document.addEventListener('click',function(e){
+  var t=e.target;if(!t.closest)return;
+  var q=t.closest('.hub-q');
+  if(q){e.preventDefault();e.stopPropagation();togglePop(q);return;}
+  if(t.closest('.hub-pop'))return;
+  closePops();
+  var b=t.closest('.hub-card[data-go]');if(!b)return;
+  try{switchView(b.getAttribute('data-go'));}catch(x){err(x);}
+});
+document.addEventListener('keydown',function(e){
+  if(e.key==='Escape'){closePops();return;}
+  if(e.key!=='Enter'&&e.key!==' ')return;
+  var t=e.target;if(!t||!t.closest)return;
+  if(t.id==='centreHeaderBtn'||t.id==='commHeaderBtn'){e.preventDefault();t.click();return;}
+  if(t.classList&&t.classList.contains('hub-card')){e.preventDefault();try{switchView(t.getAttribute('data-go'));}catch(x){err(x);}}
+});
+function start(){
+  var host=document.querySelector('header.top .header-right');
+  if(host&&window.MutationObserver){new MutationObserver(sync).observe(host,{attributes:true,subtree:true,attributeFilter:['class','style']});}
+  sync();
+}
+if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',start);else start();
+window.alloHub={renderCentre:renderCentre,renderComm:renderComm,refresh:refreshCounters};
 })();
 </script>
 </body>
