@@ -4113,55 +4113,86 @@ html body input:focus::placeholder, html body textarea:focus::placeholder { opac
 
       <!-- REGISTER FORM -->
       <div id="registerFormCard" class="hidden">
-        <p class="sub" style="margin-top:-4px">Rejoignez Allo en quelques secondes</p>
-        <div class="field">
-          <label>Photo de profil</label>
-          <div class="profile-photo-preview" id="regPhotoPreview" style="width:72px;height:72px;margin:0 auto 8px;border-radius:18px;display:flex;align-items:center;justify-content:center;font-size:28px;font-weight:800;background:linear-gradient(135deg,#7c3aed,#06b6d4);color:#fff">?</div>
-          <input type="file" id="regPhoto" accept="image/*" onchange="previewRegPhoto(this)">
-          <p style="font-size:10.5px;color:var(--text-muted);margin-top:4px">Facultatif — facilite votre identification à la livraison.</p>
+        <div class="rw-progress" id="rwProgress" aria-hidden="true"></div>
+
+        <div class="rw-step" data-step="1">
+          <h3 class="rw-title"></h3><p class="sub rw-sub"></p>
+          <div class="rw-types">
+            <button type="button" class="rw-type" data-type="boutique"><span class="rw-ti">🏪</span><b></b><small></small></button>
+            <button type="button" class="rw-type" data-type="entreprise"><span class="rw-ti">🏢</span><b></b><small></small></button>
+          </div>
+          <label style="display:none"><input type="checkbox" id="regIsCompany"><span></span></label>
         </div>
-        <div class="field">
-          <label>Nom complet / nom de l’activité</label>
-          <input type="text" id="regName" name="registration-name" placeholder="Nom de votre boutique ou entreprise" autocomplete="off" autocapitalize="words" spellcheck="false">
-        </div>
-        <div class="field" style="margin-top:4px">
-          <label style="display:flex;align-items:center;gap:10px;cursor:pointer;padding:12px;border:1px solid var(--border);border-radius:12px;background:rgba(255,255,255,.03)">
-            <input type="checkbox" id="regIsCompany" style="width:20px;height:20px;accent-color:var(--red)">
-            <span>🏢 <b>Compte entreprise</b><small style="display:block;color:var(--text-muted);font-weight:400;margin-top:3px">Si non coché, le compte sera définitivement une boutique.</small></span>
-          </label>
-        </div>
-        <div class="field">
-          <label>Numéro de téléphone</label>
-          <input type="tel" id="regId" name="registration-phone" placeholder="Ex : 6 53 19 99 86" autocomplete="off" inputmode="tel" autocapitalize="off" spellcheck="false">
-        </div>
-        <div class="field">
-          <label>Pays</label>
-          <input type="text" id="regCountry" name="registration-country" placeholder="Ex : Cameroun" autocomplete="off" autocapitalize="words" spellcheck="false">
-        </div>
-        <div class="field">
-          <label>Ville</label>
-          <input type="text" id="regCity" name="registration-city" placeholder="Ex : Yaoundé" autocomplete="off" autocapitalize="words" spellcheck="false">
-        </div>
-        <div class="field">
-          <label>Quartier</label>
-          <input type="text" id="regNeighborhood" name="registration-neighborhood" placeholder="Ex : Bastos" autocomplete="off" autocapitalize="words" spellcheck="false">
-        </div>
-        <div class="field">
-          <label>Mot de passe</label>
-          <div class="password-wrap">
-            <input type="password" id="regPassword" name="registration-password" placeholder="Minimum 6 caractères" autocomplete="new-password">
-            <button type="button" class="pw-toggle" onclick="togglePassword('regPassword', this)">👁</button>
+
+        <div class="rw-step" data-step="2" hidden>
+          <h3 class="rw-title"></h3><p class="sub rw-sub"></p>
+          <div class="field rw-photo">
+            <div class="profile-photo-preview" id="regPhotoPreview" style="width:96px;height:96px;border-radius:24px;display:flex;align-items:center;justify-content:center;font-size:36px;font-weight:800;background:linear-gradient(135deg,#1a62ee,#14c98a);color:#fff">?</div>
+            <input type="file" id="regPhoto" accept="image/*" onchange="previewRegPhoto(this)">
           </div>
         </div>
-        <div class="field">
-          <label>Confirmer</label>
-          <div class="password-wrap">
-            <input type="password" id="regPassword2" name="registration-password-confirm" placeholder="Retapez le mot de passe" autocomplete="new-password">
-            <button type="button" class="pw-toggle" onclick="togglePassword('regPassword2', this)">👁</button>
+
+        <div class="rw-step" data-step="3" hidden>
+          <h3 class="rw-title"></h3><p class="sub rw-sub"></p>
+          <div class="field">
+            <label>Nom complet / nom de l’activité</label>
+            <input type="text" id="regName" name="registration-name" placeholder="Nom de votre boutique ou entreprise" autocomplete="off" autocapitalize="words" spellcheck="false">
           </div>
         </div>
+
+        <div class="rw-step" data-step="4" hidden>
+          <h3 class="rw-title"></h3><p class="sub rw-sub"></p>
+          <div class="field">
+            <label>Numéro de téléphone</label>
+            <input type="tel" id="regId" name="registration-phone" placeholder="Ex : 6 53 19 99 86" autocomplete="off" inputmode="tel" autocapitalize="off" spellcheck="false">
+          </div>
+        </div>
+
+        <div class="rw-step" data-step="5" hidden>
+          <h3 class="rw-title"></h3><p class="sub rw-sub"></p>
+          <div class="field">
+            <label>Pays</label>
+            <input type="text" id="regCountry" name="registration-country" placeholder="Ex : Cameroun" autocomplete="off" autocapitalize="words" spellcheck="false">
+          </div>
+          <div class="field">
+            <label>Ville</label>
+            <input type="text" id="regCity" name="registration-city" placeholder="Ex : Yaoundé" autocomplete="off" autocapitalize="words" spellcheck="false">
+          </div>
+          <div class="field">
+            <label>Quartier</label>
+            <input type="text" id="regNeighborhood" name="registration-neighborhood" placeholder="Ex : Bastos" autocomplete="off" autocapitalize="words" spellcheck="false">
+          </div>
+        </div>
+
+        <div class="rw-step" data-step="6" hidden>
+          <h3 class="rw-title"></h3><p class="sub rw-sub"></p>
+          <div class="field">
+            <label>Mot de passe</label>
+            <div class="password-wrap">
+              <input type="password" id="regPassword" name="registration-password" placeholder="Minimum 6 caractères" autocomplete="new-password">
+              <button type="button" class="pw-toggle" onclick="togglePassword('regPassword', this)">👁</button>
+            </div>
+          </div>
+          <div class="field">
+            <label>Confirmer</label>
+            <div class="password-wrap">
+              <input type="password" id="regPassword2" name="registration-password-confirm" placeholder="Retapez le mot de passe" autocomplete="new-password">
+              <button type="button" class="pw-toggle" onclick="togglePassword('regPassword2', this)">👁</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="rw-step" data-step="7" hidden>
+          <h3 class="rw-title"></h3><p class="sub rw-sub"></p>
+          <div id="rwRecap"></div>
+        </div>
+
         <p class="error-msg" id="regError">Erreur</p>
-        <button class="btn btn-accent btn-block" id="btnDoRegister" type="button" onclick="doRegister()">Créer mon compte</button>
+        <div class="rw-nav">
+          <button class="btn btn-ghost rw-back" type="button" style="flex:1;display:none"></button>
+          <button class="btn btn-accent rw-next" type="button" style="flex:1"></button>
+          <button class="btn btn-accent" id="btnDoRegister" type="button" style="flex:2;display:none" onclick="doRegister()">Créer mon compte</button>
+        </div>
       </div>
     </div>
   </div>
@@ -15250,6 +15281,7 @@ function _paintOrdersList() {
         </div>
         ${statusPillHtml}
       </div>
+      ${window.alloOrderPartiesHTML ? alloOrderPartiesHTML(o, items) : ''}
       ${buyerProfileBlock}
       ${timelineHtml}
       ${seenHintBuyer}
@@ -15267,10 +15299,12 @@ function _paintOrdersList() {
       ${isBuyer ? `
         <div style="display:flex;gap:6px;margin-top:8px;flex-wrap:wrap">
           <button class="btn btn-sm btn-ghost" style="flex:1" onclick="reorderOrder('${o.id}')">↺ ${t('reorder')}</button>
+          <button class="btn btn-sm btn-ghost" style="flex:1" onclick="alloShareOrder('${o.id}')">🖼️ ${lang==='en'?'Share':'Partager'}</button>
           <button class="btn btn-sm btn-ghost" style="flex:1" onclick="printInvoice('${o.id}')">🖨 ${t('invoicePrint')}</button>
           ${(!isCompanyOrder && o.status==='livré') ? `<button class="btn btn-sm btn-ghost" style="flex:1" onclick="requestReturn('${o.id}')">↩️ ${t('requestReturn')}</button>` : ''}
         </div>` : `
         <div style="display:flex;gap:6px;margin-top:8px;flex-wrap:wrap">
+          <button class="btn btn-sm btn-ghost" style="flex:1" onclick="alloShareOrder('${o.id}')">🖼️ ${lang==='en'?'Share':'Partager'}</button>
           <button class="btn btn-sm btn-ghost" style="flex:1" onclick="printInvoice('${o.id}')">🖨 ${t('invoicePrint')}</button>
         </div>`}
     </div>`;
@@ -33815,6 +33849,398 @@ function start(){
 }
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',start);else start();
 window.alloHub={renderCentre:renderCentre,renderComm:renderComm,refresh:refreshCounters};
+})();
+</script>
+<style id="alloOrdCss">
+/* ===== Commandes : bandeau vendeur / acheteur + partage en image ===== */
+.ord-parties{margin:8px 0 6px;padding:9px 11px;border-radius:14px;background:rgba(2,16,56,.42);border:1px solid rgba(160,210,255,.28);display:flex;flex-direction:column;gap:7px}
+.ord-brand{display:flex;align-items:center;gap:7px}
+.ord-brand img{width:24px;height:24px;border-radius:8px;display:block}
+.ord-brand b{font-size:11.5px;font-weight:900;letter-spacing:1.4px;color:#fff}
+.ord-pp{display:flex;align-items:center;gap:8px}
+.ord-p{min-width:0;flex:1}
+.ord-p small{display:block;font-size:9px;font-weight:800;letter-spacing:.9px;text-transform:uppercase;opacity:.72}
+.ord-p b{display:block;font-size:12.5px;font-weight:800;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ord-p.v b{color:#8fc2ff}.ord-p.a b{color:#6ff0b8}
+.ord-arr{flex:none;opacity:.6;font-weight:900}
+#alloOrdShare{position:fixed;inset:0;z-index:100004;display:none;align-items:flex-end;justify-content:center;background:rgba(3,8,20,.72)}
+#alloOrdShare.show{display:flex}
+#alloOrdShare *{box-sizing:border-box}
+#alloOrdShare .os-box{width:min(520px,100%);max-height:94vh;max-height:94dvh;display:flex;flex-direction:column;gap:12px;padding:14px 16px calc(16px + env(safe-area-inset-bottom,0px));background:linear-gradient(180deg,#0c2a70,#061a4a);border-top:2px solid rgba(40,235,170,.45);border-radius:24px 24px 0 0;color:#fff;font-family:'Montserrat',system-ui,sans-serif}
+#alloOrdShare .os-top{display:flex;align-items:center;justify-content:space-between;gap:10px}
+#alloOrdShare .os-top b{font-size:15px;font-weight:900;letter-spacing:.3px}
+#alloOrdShare .os-x{width:34px;height:34px;border-radius:50%;border:0;background:rgba(255,255,255,.12);color:#fff;font-size:22px;line-height:1;cursor:pointer}
+#alloOrdShare .os-prev{flex:1;min-height:0;overflow:auto;border-radius:16px;background:rgba(255,255,255,.06);display:grid;place-items:center;padding:8px;min-height:180px}
+#alloOrdShare .os-prev img{display:block;width:100%;max-width:100%;height:auto;max-height:62vh;max-height:62dvh;object-fit:contain;border-radius:12px}
+#alloOrdShare .os-wait{font-size:13px;font-weight:700;opacity:.85}
+#alloOrdShare .os-acts{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+#alloOrdShare .os-b{min-height:48px;border-radius:14px;border:1px solid rgba(180,220,255,.5);background:linear-gradient(180deg,#3a7df2,#173f9c);color:#fff;font:inherit;font-size:13.5px;font-weight:900;letter-spacing:.3px;cursor:pointer}
+#alloOrdShare .os-b.p{background:linear-gradient(180deg,#52f0b6,#14e096 50%,#08a56a);border-color:rgba(255,255,255,.55);text-shadow:0 1px 2px rgba(0,70,45,.55)}
+#alloOrdShare .os-b[disabled]{opacity:.5}
+</style>
+<script id="alloOrd">
+/* Commandes : vendeur + acheteur visibles partout, et partage de la commande en image (icône et nom Allo). */
+(function(){
+'use strict';
+function err(e){try{window.__alloErr&&window.__alloErr(e);}catch(_){}}
+function en(){try{return lang==='en';}catch(_){return false;}}
+function T(f,e){return en()?e:f;}
+function esc(x){return String(x==null?'':x).replace(/[&<>"']/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];});}
+function toast(m){try{window.alloToast?alloToast(m):alert(m);}catch(_){}}
+function money(n){try{return formatMoney(n);}catch(_){return String(n);}}
+function icon(){try{return ALLO_ICON_192||ALLO_ICON_512||'';}catch(_){return '';}}
+function find(id){try{return (data.orders||[]).find(function(o){return String(o.id)===String(id);})||null;}catch(_){return null;}}
+
+/* ---- qui vend, qui achète ---- */
+function productOf(it){try{return (data.products||[]).find(function(p){return String(p.id)===String(it.productId);})||null;}catch(_){return null;}}
+function sellerNames(o,items){
+  var names=[],seen={};
+  function add(n){n=String(n||'').trim();if(n&&!seen[n]){seen[n]=1;names.push(n);}}
+  function companyName(cid){var c=(data.companies||[]).find(function(x){return String(x.id)===String(cid);});return c?c.name:'';}
+  (items||[]).forEach(function(it){
+    var p=productOf(it),sid=it.shopId||(p&&p.shopId);
+    var sh=sid?(data.shops||[]).find(function(s){return String(s.id)===String(sid);}):null;
+    if(sh){add(sh.isCompanyCatalog&&sh.companyId?(companyName(sh.companyId)||sh.name):sh.name);}
+    else if(p&&p.companyId){add(companyName(p.companyId));}
+  });
+  if(!names.length&&o&&o.companyId)add(companyName(o.companyId));
+  return names;
+}
+function buyerName(o){
+  var n=(o&&(o.buyerName||o.userName))||'';
+  try{if(!n&&typeof orderBuyerIsMe==='function'&&orderBuyerIsMe(o)&&currentUser)n=currentUser.name||'';}catch(_){}
+  return String(n||'').trim()||T('Client','Customer');
+}
+/* La commande telle que la personne connectée la voit : vendeur = ses articles seulement, sinon toute la commande. */
+function view(o){
+  var items=null,total=Number(o.total)||0,seller=false;
+  try{
+    var role=currentUser&&currentUser.role;
+    if((role==='boutique'||role==='entreprise')&&!orderBuyerIsMe(o)&&orderBelongsToSeller(o,getSellerShopIds())){
+      items=orderItemsForSeller(o);seller=true;
+      total=items.reduce(function(s,it){return s+(Number(it.price)||0)*(Number(it.qty)||0);},0);
+    }
+  }catch(e){err(e);}
+  if(!items){try{items=normalizeOrderItems(o.items||[]);}catch(_){items=o.items||[];}}
+  return{items:items,total:total,seller:seller};
+}
+
+/* ---- bandeau sur chaque commande de la liste ---- */
+window.alloOrderPartiesHTML=function(o,items){
+  try{
+    var s=sellerNames(o,items).join(', ')||'—',b=buyerName(o),ic=icon();
+    return '<div class="ord-parties"><div class="ord-brand">'+(ic?'<img alt="" src="'+esc(ic)+'">':'')+'<b>ALLO</b></div>'
+      +'<div class="ord-pp"><div class="ord-p v"><small>'+T('Vendeur','Seller')+'</small><b>'+esc(s)+'</b></div><span class="ord-arr" aria-hidden="true">→</span>'
+      +'<div class="ord-p a"><small>'+T('Acheteur','Buyer')+'</small><b>'+esc(b)+'</b></div></div></div>';
+  }catch(e){err(e);return '';}
+};
+
+/* ---- image de la commande (canvas) ---- */
+function loadImage(src){
+  return new Promise(function(res){
+    if(!src)return res(null);
+    function tag(u,cors){var im=new Image();if(cors)im.crossOrigin='anonymous';im.onload=function(){res(im);};im.onerror=function(){res(null);};im.src=u;}
+    if(/^data:/.test(src))return tag(src,false);
+    fetch(src,{mode:'cors',credentials:'omit'}).then(function(r){if(!r.ok)throw 0;return r.blob();})
+      .then(function(b){var u=URL.createObjectURL(b),im=new Image();im.onload=function(){res(im);};im.onerror=function(){res(null);};im.src=u;})
+      .catch(function(){tag(src,true);});
+  });
+}
+function rr(c,x,y,w,h,r){c.beginPath();c.moveTo(x+r,y);c.arcTo(x+w,y,x+w,y+h,r);c.arcTo(x+w,y+h,x,y+h,r);c.arcTo(x,y+h,x,y,r);c.arcTo(x,y,x+w,y,r);c.closePath();}
+function wrap(c,text,maxW,maxLines){
+  var words=String(text||'').split(/\s+/).filter(Boolean),lines=[],cur='';
+  for(var i=0;i<words.length;i++){var t=cur?cur+' '+words[i]:words[i];if(c.measureText(t).width<=maxW||!cur)cur=t;else{lines.push(cur);cur=words[i];}}
+  if(cur)lines.push(cur);
+  if(lines.length>maxLines){lines=lines.slice(0,maxLines);var l=lines[maxLines-1];while(l.length>1&&c.measureText(l+'…').width>maxW)l=l.slice(0,-1);lines[maxLines-1]=l+'…';}
+  return lines;
+}
+function statusColor(st){
+  var s=String(st||'');
+  if(/livr|deliver/i.test(s))return'#14e096';
+  if(/annul|cancel/i.test(s))return'#ff6b6b';
+  return'#52a8ff';
+}
+function buildImage(o){
+  var V=view(o),items=V.items,MAXI=7,shown=items.slice(0,MAXI),extra=items.length-shown.length;
+  var W=1080,F="'Montserrat','Segoe UI',Arial,sans-serif",pad=64;
+  var ROW=124,headH=352,partH=230,totH=210,footH=170;
+  var H=headH+partH+shown.length*ROW+(extra>0?70:0)+30+totH+footH;
+  var fontReady=Promise.resolve();
+  try{if(document.fonts&&document.fonts.load)fontReady=Promise.all([document.fonts.load('900 40px Montserrat'),document.fonts.load('700 30px Montserrat')]).catch(function(){});}catch(_){}
+  var imgs=shown.map(function(it){var p=productOf(it),src='';try{src=(p&&(typeof getProductImages==='function'?getProductImages(p)[0]:p.image))||(p&&p.image)||'';}catch(_){}return loadImage(src);});
+  return Promise.all([loadImage(icon()),fontReady].concat(imgs)).then(function(r){
+    var logo=r[0],thumbs=r.slice(2),cv=document.createElement('canvas');cv.width=W;cv.height=H;
+    var c=cv.getContext('2d');
+    var g=c.createLinearGradient(0,0,W,H);g.addColorStop(0,'#06194a');g.addColorStop(.55,'#0b3aa8');g.addColorStop(1,'#0a7a62');c.fillStyle=g;c.fillRect(0,0,W,H);
+    c.fillStyle='rgba(255,255,255,.07)';rr(c,24,24,W-48,H-48,44);c.fill();
+    c.lineWidth=4;c.strokeStyle='rgba(255,255,255,.4)';rr(c,24,24,W-48,H-48,44);c.stroke();
+    c.textBaseline='middle';
+    /* en-tête : icône + nom Allo */
+    var y=pad+10;
+    if(logo){c.save();rr(c,pad,y,116,116,30);c.clip();c.drawImage(logo,pad,y,116,116);c.restore();}
+    c.fillStyle='#fff';c.textAlign='left';c.font='900 78px '+F;c.fillText('ALLO',pad+146,y+50);
+    c.font='700 28px '+F;c.fillStyle='#bcd6ff';c.fillText(T('REÇU DE COMMANDE','ORDER RECEIPT'),pad+148,y+100);
+    var st=orderStatusLabel?orderStatusLabel(o.status):String(o.status||'');
+    c.font='900 30px '+F;var sw=c.measureText(String(st).toUpperCase()).width+56;
+    c.fillStyle=statusColor(o.status);rr(c,W-pad-sw,y+22,sw,70,35);c.fill();
+    c.fillStyle='#04163f';c.textAlign='center';c.fillText(String(st).toUpperCase(),W-pad-sw/2,y+58);
+    c.textAlign='left';
+    var locale=en()?'en-US':'fr-FR',dstr='';try{dstr=new Date(o.date).toLocaleString(locale);}catch(_){}
+    c.fillStyle='#fff';c.font='900 40px '+F;c.fillText(T('Commande','Order')+' #'+String(o.id).slice(-6),pad,y+176);
+    c.font='600 27px '+F;c.fillStyle='#bcd6ff';c.fillText(dstr,pad,y+222);
+    /* vendeur / acheteur */
+    var py=headH+8,pw=(W-pad*2-24)/2,ph=190;
+    function party(x,label,name,col,init){
+      c.fillStyle='rgba(2,16,56,.55)';rr(c,x,py,pw,ph,30);c.fill();
+      c.lineWidth=3;c.strokeStyle=col;rr(c,x,py,pw,ph,30);c.stroke();
+      c.fillStyle=col;c.beginPath();c.arc(x+56,py+62,34,0,Math.PI*2);c.fill();
+      c.fillStyle='#04163f';c.font='900 36px '+F;c.textAlign='center';c.fillText(String(init||'?').charAt(0).toUpperCase(),x+56,py+64);
+      c.textAlign='left';c.fillStyle=col;c.font='900 24px '+F;c.fillText(label,x+108,py+62);
+      c.fillStyle='#fff';c.font='900 34px '+F;
+      wrap(c,name,pw-48,2).forEach(function(t,i){c.fillText(t,x+26,py+124+i*40);});
+    }
+    var sn=sellerNames(o,items).join(', ')||'—',bn=buyerName(o);
+    party(pad,T('VENDEUR','SELLER'),sn,'#8fc2ff',sn);
+    party(pad+pw+24,T('ACHETEUR','BUYER'),bn,'#6ff0b8',bn);
+    /* articles */
+    var ry=headH+partH;
+    shown.forEach(function(it,i){
+      var top=ry+i*ROW,im=thumbs[i],p=productOf(it);
+      c.fillStyle='rgba(255,255,255,.08)';rr(c,pad,top+6,W-pad*2,ROW-12,24);c.fill();
+      c.fillStyle='#fff';rr(c,pad+14,top+16,92,92,18);c.fill();
+      if(im){c.save();rr(c,pad+14,top+16,92,92,18);c.clip();var s=Math.min(92/im.width,92/im.height),dw=im.width*s,dh=im.height*s;c.drawImage(im,pad+14+(92-dw)/2,top+16+(92-dh)/2,dw,dh);c.restore();}
+      else{c.fillStyle='#1d2a52';c.font='48px '+F;c.textAlign='center';c.fillText((p&&p.icon)||it.icon||'📦',pad+60,top+64);c.textAlign='left';}
+      var nm='';try{nm=p?displayProductName(p.name):displayProductName(it.name||'');}catch(_){nm=(p&&p.name)||it.name||'';}
+      if(!String(nm||'').trim()){try{var raw=(o.items||[]).find(function(x){return String(x.productId)===String(it.productId);});if(raw&&raw.name)nm=displayProductName(raw.name);}catch(_){}}
+      if(!String(nm||'').trim())nm=T('Produit','Product');
+      var tot=money((Number(it.qty)||0)*(Number(it.price)||0));
+      c.font='900 32px '+F;var tw=c.measureText(tot).width;
+      c.fillStyle='#fff';c.textAlign='left';c.font='800 31px '+F;
+      var lines=wrap(c,nm,W-pad*2-92-40-tw-60,2);
+      lines.forEach(function(t,k){c.fillText(t,pad+126,top+(lines.length>1?44:50)+k*38);});
+      c.font='600 26px '+F;c.fillStyle='#bcd6ff';
+      var opt='';try{if(it.options&&Object.keys(it.options).length)opt=' · '+Object.keys(it.options).map(function(k){return it.options[k];}).join(' · ');}catch(_){}
+      c.fillText((Number(it.qty)||0)+' × '+money(it.price)+opt,pad+126,top+(lines.length>1?100:86));
+      c.fillStyle='#ffe9a6';c.font='900 32px '+F;c.textAlign='right';c.fillText(tot,W-pad-24,top+ROW/2);c.textAlign='left';
+    });
+    var ey=ry+shown.length*ROW;
+    if(extra>0){c.fillStyle='#bcd6ff';c.font='700 28px '+F;c.fillText('+ '+extra+' '+T(extra>1?'autres articles':'autre article',extra>1?'more items':'more item'),pad+10,ey+34);ey+=70;}
+    /* total */
+    ey+=30;
+    var tg=c.createLinearGradient(0,ey,0,ey+150);tg.addColorStop(0,'#ffe9a6');tg.addColorStop(1,'#f0b429');
+    c.fillStyle=tg;rr(c,pad,ey,W-pad*2,150,34);c.fill();
+    c.fillStyle='#2a1a00';c.font='900 30px '+F;c.fillText(T('TOTAL','TOTAL'),pad+40,ey+48);
+    c.font='700 26px '+F;c.fillText(items.length+' '+T(items.length>1?'articles':'article',items.length>1?'items':'item'),pad+40,ey+100);
+    c.font='900 70px '+F;c.textAlign='right';c.fillText(money(V.total),W-pad-40,ey+76);c.textAlign='left';
+    /* pied : icône + nom Allo */
+    var fy=H-footH+34;
+    if(logo){c.save();rr(c,pad,fy,70,70,18);c.clip();c.drawImage(logo,pad,fy,70,70);c.restore();}
+    c.fillStyle='#fff';c.font='900 40px '+F;c.fillText('ALLO',pad+92,fy+26);
+    c.fillStyle='#bcd6ff';c.font='600 24px '+F;c.fillText('allodirect.vercel.app',pad+92,fy+60);
+    return new Promise(function(res,rej){cv.toBlob(function(b){b?res(b):rej(new Error('blob'));},'image/jpeg',0.92);});
+  });
+}
+
+/* ---- fenêtre d'aperçu : Partager / Télécharger ---- */
+var sheet=null,cache={},cur=null;
+var openedAt=0;
+function ensure(){
+  if(sheet)return;
+  sheet=document.createElement('div');sheet.id='alloOrdShare';
+  document.body.appendChild(sheet);
+  document.addEventListener('keydown',function(e){if(e.key==='Escape')close();});
+}
+function close(){if(sheet){sheet.classList.remove('show');sheet.innerHTML='';}if(cur&&cur.url){try{URL.revokeObjectURL(cur.url);}catch(_){}}cur=null;}
+function fileName(o){return 'allo-commande-'+String(o.id).slice(-6)+'.jpg';}
+function sigOf(o){var V=view(o);return[o.status,o.total,V.items.length,V.total,buyerName(o),sellerNames(o,V.items).join(','),lang].join('|');}
+function doDownload(){
+  if(!cur)return;var a=document.createElement('a');a.href=cur.url;a.download=fileName(cur.o);document.body.appendChild(a);a.click();a.remove();
+  toast(T('Image téléchargée ✔','Image downloaded ✔'));
+}
+function doShare(){
+  if(!cur)return;var o=cur.o;
+  var f=new File([cur.blob],fileName(o),{type:cur.blob.type||'image/jpeg'});
+  var text=T('Commande Allo','Allo order')+' #'+String(o.id).slice(-6);
+  if(navigator.canShare&&navigator.canShare({files:[f]})&&navigator.share){
+    navigator.share({files:[f],title:text,text:text}).catch(function(e){if(e&&e.name==='AbortError')return;err(e);doDownload();});
+  }else{doDownload();}
+}
+function open(id){
+  var o=find(id);if(!o){toast(T('Commande introuvable.','Order not found.'));return;}
+  ensure();
+  sheet.innerHTML='<div class="os-box" role="dialog" aria-modal="true"><div class="os-top"><b>'+T('Partager la commande','Share the order')+' #'+esc(String(o.id).slice(-6))+'</b><button type="button" class="os-x" aria-label="'+T('Fermer','Close')+'">×</button></div>'
+    +'<div class="os-prev"><span class="os-wait">'+T('Préparation de l’image…','Preparing the image…')+'</span></div>'
+    +'<div class="os-acts"><button type="button" class="os-b p" data-a="share" disabled>📤 '+T('Partager','Share')+'</button><button type="button" class="os-b" data-a="dl" disabled>⬇️ '+T('Télécharger','Download')+'</button></div></div>';
+  openedAt=Date.now();sheet.classList.add('show');
+  sheet.onclick=function(e){
+    if(e.target===sheet){if(Date.now()-openedAt>400)close();return;}
+    var b=e.target.closest&&e.target.closest('.os-x,[data-a]');if(!b)return;
+    if(b.classList.contains('os-x'))return close();
+    if(b.getAttribute('data-a')==='share')doShare();else if(b.getAttribute('data-a')==='dl')doDownload();
+  };
+  var key=o.id,sg=sigOf(o),c=cache[key],p=(c&&c.sig===sg)?c.p:(cache[key]={sig:sg,p:buildImage(o)}).p;
+  p.then(function(blob){
+    if(!sheet||!sheet.classList.contains('show'))return;
+    var url=URL.createObjectURL(blob);cur={o:o,blob:blob,url:url};
+    var pv=sheet.querySelector('.os-prev');if(pv)pv.innerHTML='<img alt="" src="'+url+'">';
+    sheet.querySelectorAll('.os-b').forEach(function(b){b.disabled=false;});
+  }).catch(function(e){err(e);delete cache[key];toast(T('Impossible de créer l’image.','Could not create the image.'));close();});
+}
+window.alloShareOrder=open;
+window.alloOrderImage={open:open,close:close};
+})();
+</script>
+<style id="alloRegWizardCss">
+/* ===== Inscription étape par étape (même esprit que la création de produit) ===== */
+#registerFormCard .rw-progress{display:flex;gap:5px;margin-bottom:16px}
+#registerFormCard .rw-progress i{height:4px;flex:1;border-radius:9px;background:var(--border);transition:background .2s}
+#registerFormCard .rw-progress i.on{background:linear-gradient(90deg,#1a62ee,#14e096)}
+#registerFormCard .rw-step[hidden]{display:none!important}
+#registerFormCard .rw-title{margin:0 0 4px;font-size:19px;font-weight:900;letter-spacing:.2px}
+#registerFormCard .rw-step .sub{margin:0 0 14px}
+#registerFormCard .rw-types{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+#registerFormCard .rw-type{display:flex;flex-direction:column;align-items:flex-start;gap:6px;padding:14px;border-radius:16px;border:1.5px solid var(--border);background:rgba(255,255,255,.04);color:inherit;font:inherit;text-align:left;cursor:pointer;min-height:132px}
+#registerFormCard .rw-type .rw-ti{font-size:30px;line-height:1}
+#registerFormCard .rw-type b{font-size:15px;font-weight:900}
+#registerFormCard .rw-type small{font-size:11.5px;line-height:1.4;opacity:.75}
+#registerFormCard .rw-type.selected{border-color:#14e096;background:linear-gradient(180deg,rgba(20,224,150,.16),rgba(26,98,238,.14));box-shadow:0 0 0 2px rgba(20,224,150,.28)}
+#registerFormCard .rw-type:active{transform:scale(.98)}
+#registerFormCard .rw-photo{display:flex;flex-direction:column;align-items:center;gap:10px}
+#registerFormCard .rw-nav{display:flex;gap:8px;margin-top:16px}
+#registerFormCard .rw-nav .btn{min-height:46px}
+#registerFormCard .rw-recap{border:1px solid var(--border);border-radius:16px;background:rgba(255,255,255,.04);overflow:hidden}
+#registerFormCard .rw-rc-head{display:flex;align-items:center;gap:12px;padding:14px}
+#registerFormCard .rw-rc-av{width:56px;height:56px;border-radius:16px;flex:none;display:flex;align-items:center;justify-content:center;font-size:24px;font-weight:900;color:#fff;background:linear-gradient(135deg,#1a62ee,#14c98a);overflow:hidden}
+#registerFormCard .rw-rc-av img{width:100%;height:100%;object-fit:cover}
+#registerFormCard .rw-rc-nm{min-width:0}
+#registerFormCard .rw-rc-nm b{display:block;font-size:16px;font-weight:900;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#registerFormCard .rw-rc-nm span{display:inline-block;margin-top:4px;padding:2px 10px;border-radius:999px;font-size:11px;font-weight:800;background:rgba(20,224,150,.18);border:1px solid rgba(20,224,150,.45)}
+#registerFormCard .rw-rc-row{display:flex;justify-content:space-between;align-items:center;gap:10px;width:100%;padding:12px 14px;border:0;border-top:1px solid var(--border);background:none;color:inherit;font:inherit;text-align:left;cursor:pointer}
+#registerFormCard .rw-rc-row small{display:block;font-size:10.5px;letter-spacing:.6px;text-transform:uppercase;opacity:.65}
+#registerFormCard .rw-rc-row b{display:block;font-size:13.5px;font-weight:700;word-break:break-word}
+#registerFormCard .rw-rc-row i{font-style:normal;font-size:12px;opacity:.7;flex:none}
+</style>
+<script id="alloRegWizard">
+/* Inscription en 7 étapes : type de compte, photo, nom, téléphone, localisation, mot de passe, récapitulatif. */
+(function(){
+'use strict';
+var TOTAL=7,cur=1;
+function err(e){try{window.__alloErr&&window.__alloErr(e);}catch(_){}}
+function en(){try{return lang==='en';}catch(_){return false;}}
+function T(f,e){return en()?e:f;}
+function $(id){return document.getElementById(id);}
+function card(){return $('registerFormCard');}
+function val(id){var e=$(id);return e?String(e.value||'').trim():'';}
+function esc(x){return String(x==null?'':x).replace(/[&<>"']/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];});}
+
+function L(){return{
+  title:[T('Type de compte','Account type'),T('Photo de profil (facultatif)','Profile photo (optional)'),T('Nom de l’activité','Business name'),T('Numéro de téléphone','Phone number'),T('Localisation','Location'),T('Mot de passe','Password'),T('Créer le compte','Create the account')],
+  sub:[T('Ce choix est définitif : une boutique reste une boutique.','This choice is final: a shop stays a shop.'),
+        T('Elle facilite votre identification à la livraison. Vous pouvez passer cette étape.','It helps identify you at delivery. You can skip this step.'),
+        T('Le nom de votre boutique ou de votre entreprise.','The name of your shop or company.'),
+        T('Il vous servira d’identifiant pour vous connecter.','It will be your login ID.'),
+        T('Où êtes-vous ? Votre ville détermine votre région.','Where are you? Your city sets your region.'),
+        T('Minimum 6 caractères.','At least 6 characters.'),
+        T('Vérifiez vos informations puis créez votre compte.','Check your details, then create your account.')],
+  next:[T('Valider le type','Confirm type'),T('Continuer','Continue'),T('Valider le nom','Confirm name'),T('Valider le numéro','Confirm number'),T('Valider la localisation','Confirm location'),T('Valider le mot de passe','Confirm password')],
+  back:T('Retour','Back'),create:T('Créer mon compte','Create my account'),
+  shop:T('Boutique','Shop'),shopD:T('Vendez vos produits et gérez vos commandes.','Sell your products and manage your orders.'),
+  firm:T('Entreprise','Company'),firmD:T('Présentez votre entreprise, vos services et vos produits.','Present your company, services and products.')};}
+
+function steps(){var c=card();return c?[].slice.call(c.querySelectorAll('.rw-step')):[];}
+function showErr(m){var e=$('regError');if(!e)return;e.textContent=m;e.classList.add('show');}
+function clrErr(){var e=$('regError');if(e)e.classList.remove('show');}
+
+function texts(){
+  var c=card();if(!c)return;var t=L();
+  steps().forEach(function(el){
+    var n=Number(el.getAttribute('data-step')),h=el.querySelector('.rw-title'),s=el.querySelector('.rw-sub');
+    if(h)h.textContent=n+'. '+t.title[n-1];if(s)s.textContent=t.sub[n-1];
+  });
+  var tb=c.querySelectorAll('.rw-type');
+  if(tb[0]){tb[0].querySelector('b').textContent=t.shop;tb[0].querySelector('small').textContent=t.shopD;}
+  if(tb[1]){tb[1].querySelector('b').textContent=t.firm;tb[1].querySelector('small').textContent=t.firmD;}
+  var bk=c.querySelector('.rw-back');if(bk)bk.textContent=t.back;
+  var cr=$('btnDoRegister');if(cr&&!cr.disabled)cr.textContent='🚀 '+t.create;
+  nav();
+}
+function nav(){
+  var c=card();if(!c)return;var t=L();
+  var bk=c.querySelector('.rw-back'),nx=c.querySelector('.rw-next'),cr=$('btnDoRegister');
+  if(bk)bk.style.display=cur>1?'':'none';
+  if(nx){nx.style.display=cur<TOTAL?'':'none';nx.textContent=t.next[cur-1]||'';nx.style.flex=cur>1?'2':'1';}
+  if(cr){cr.style.display=cur===TOTAL?'':'none';cr.style.flex='2';}
+  var bar=$('rwProgress');
+  if(bar){var h='';for(var i=1;i<=TOTAL;i++)h+='<i class="'+(i<=cur?'on':'')+'"></i>';bar.innerHTML=h;}
+}
+function recap(){
+  var box=$('rwRecap');if(!box)return;
+  var type=window._regType==='entreprise'?L().firm:L().shop,name=val('regName'),ph=window._regPhotoData;
+  var loc=[val('regNeighborhood'),val('regCity'),val('regCountry')].filter(Boolean).join(', ')||'—';
+  box.innerHTML='<div class="rw-recap"><div class="rw-rc-head"><div class="rw-rc-av">'+(ph?'<img alt="" src="'+esc(ph)+'">':esc((name||'?').charAt(0).toUpperCase()))+'</div>'
+    +'<div class="rw-rc-nm"><b>'+esc(name||'—')+'</b><span>'+esc(type)+'</span></div></div>'
+    +row(4,T('Téléphone','Phone'),val('regId')||'—')+row(5,T('Localisation','Location'),loc)+row(6,T('Mot de passe','Password'),'••••••••')+'</div>';
+}
+function row(n,l,v){return '<button type="button" class="rw-rc-row" data-goto="'+n+'"><span><small>'+esc(l)+'</small><b>'+esc(v)+'</b></span><i>✎ '+T('Modifier','Edit')+'</i></button>';}
+
+function show(n){
+  cur=Math.max(1,Math.min(TOTAL,n));
+  steps().forEach(function(el){el.hidden=Number(el.getAttribute('data-step'))!==cur;});
+  clrErr();texts();
+  if(cur===TOTAL)recap();
+  var focusId={3:'regName',4:'regId',5:val('regCountry')?(val('regCity')?'regNeighborhood':'regCity'):'regCountry',6:'regPassword'}[cur];
+  if(focusId)setTimeout(function(){var e=$(focusId);if(e&&card()&&!card().classList.contains('hidden'))try{e.focus({preventScroll:true});}catch(_){}},60);
+}
+/* mêmes règles que la création finale (doRegister), vérifiées au moment de quitter chaque étape */
+function check(n){
+  if(n===1&&!window._regType)return T('Choisissez un type de compte : Boutique ou Entreprise.','Choose an account type: Shop or Company.');
+  if(n===3&&!val('regName'))return T('Entrez le nom de votre activité.','Enter your business name.');
+  if(n===4){
+    var raw=val('regId'),ident=raw;try{ident=normalizeIdentifier(raw);}catch(_){ident=raw.toLowerCase().replace(/\s+/g,'');}
+    if(!ident)return T('Entrez votre numéro de téléphone.','Enter your phone number.');
+    try{if(typeof isValidIdentifier==='function'&&!isValidIdentifier(ident))return T('Numéro invalide (3 à 32 caractères : lettres, chiffres, _ -).','Invalid number (3–32 characters: letters, digits, _ -).');}catch(_){}
+  }
+  if(n===5){
+    var country=val('regCountry'),city=val('regCity');
+    var ok=true;try{ok=!((!country||/cameroun|cameroon/i.test(country))&&(!city||(typeof alloRegionOfCity==='function'&&!alloRegionOfCity(city))));}catch(_){}
+    if(!ok)return T('Choisissez votre ville dans la liste : elle détermine votre région.','Pick your city from the list: it sets your region.');
+  }
+  if(n===6){
+    var p=($('regPassword')||{}).value||'',p2=($('regPassword2')||{}).value||'';
+    if(p.length<6)return T('Mot de passe : 6 caractères minimum.','Password: at least 6 characters.');
+    if(p!==p2)return T('Les mots de passe sont différents.','Passwords do not match.');
+  }
+  return '';
+}
+function next(){var m=check(cur);if(m){showErr(m);return;}show(cur+1);}
+function back(){show(cur-1);}
+
+function setType(t){
+  window._regType=t;
+  var cb=$('regIsCompany');if(cb)cb.checked=(t==='entreprise');
+  [].forEach.call(card().querySelectorAll('.rw-type'),function(b){b.classList.toggle('selected',b.getAttribute('data-type')===t);});
+  clrErr();
+}
+document.addEventListener('click',function(e){
+  var c=card();if(!c||!e.target.closest||!e.target.closest('#registerFormCard'))return;
+  var t=e.target.closest('.rw-type');if(t){setType(t.getAttribute('data-type'));return;}
+  if(e.target.closest('.rw-next')){next();return;}
+  if(e.target.closest('.rw-back')){back();return;}
+  var g=e.target.closest('[data-goto]');if(g){show(Number(g.getAttribute('data-goto')));}
+});
+document.addEventListener('keydown',function(e){
+  if(e.key!=='Enter')return;var t=e.target;
+  if(!t||!t.closest||!t.closest('#registerFormCard')||t.tagName==='BUTTON')return;
+  if(cur<TOTAL){e.preventDefault();next();}
+});
+/* ouverture de l'onglet « Créer un compte » : on garde l'étape en cours, textes à jour */
+var _sr=window.showRegister;
+if(typeof _sr==='function'){window.showRegister=showRegister=function(){var r=_sr.apply(this,arguments);try{show(cur);}catch(x){err(x);}return r;};}
+var _sl=window.setLang;
+if(typeof _sl==='function'){window.setLang=setLang=function(){var r=_sl.apply(this,arguments);try{texts();if(cur===TOTAL)recap();}catch(x){err(x);}return r;};}
+function start(){if(card())show(1);}
+if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',start);else start();
+window.alloRegWizard={show:show,next:next,back:back,step:function(){return cur;}};
 })();
 </script>
 </body>
