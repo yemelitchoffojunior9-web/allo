@@ -32094,8 +32094,24 @@ async function share(id){
    if(u&&u.role==='admin'){switchView('admin-competitions');return}
    if(typeof isLoggedIn==='function'&&!isLoggedIn()){requireAuth(T('Connectez-vous ou créez un compte pour participer à la compétition.','Sign in or create an account to join the competition.'),'competitions');return}
    S.tab='live';switchView('competitions')}catch(e){window.__alloErr&&window.__alloErr(e)}},500)})();
-async function load(){try{const r=await sb.from('competitions').select('*').order('starts_at',{ascending:false});C=r.data||[];
- for(const c of C){if(c.status==='closed'&&c.result){LB[c.id]=c.result;continue}const q=await sb.rpc('competition_leaderboard',{p_id:c.id});LB[c.id]=q.data||[]}}catch(e){window.__alloErr&&window.__alloErr(e)}}
+let OFFAT=0;
+async function load(){
+ try{
+  const r=await sb.from('competitions').select('*').order('starts_at',{ascending:false});
+  if(r.error)throw r.error;
+  const nc=r.data||[],nlb={};
+  for(const c of nc){if(c.status==='closed'&&c.result){nlb[c.id]=c.result;continue}const q=await sb.rpc('competition_leaderboard',{p_id:c.id});if(q.error)throw q.error;nlb[c.id]=q.data||[]}
+  C=nc;LB=nlb;OFFAT=0;
+  try{alloSnap.set(JSON.parse(JSON.stringify({v:1,savedAt:Date.now(),C:nc,LB:nlb})),'competitions')}catch(e){}
+ }catch(e){
+  window.__alloErr&&window.__alloErr(e);
+  /* hors ligne ou réseau en panne : on garde (ou on rouvre) les dernières données connues */
+  try{
+   if(!C.length){const sn=await alloSnap.get('competitions');if(sn&&Array.isArray(sn.C)){C=sn.C;LB=sn.LB||{};OFFAT=sn.savedAt||Date.now()}}
+   else if(navigator.onLine===false||window._alloNetDown)OFFAT=OFFAT||Date.now();
+  }catch(x){}
+ }
+}
 function cdHTML(c){const ms=new Date(c.ends_at)-Date.now();if(ms<=0)return`<span class="cp-chip">${T('Terminée','Ended')}</span>`;
  return[[Math.floor(ms/864e5),T('j','d')],[Math.floor(ms%864e5/36e5),'h'],[Math.floor(ms%36e5/6e4),'min']].map(x=>`<span class="cp-t"><b>${x[0]}</b>${x[1]}</span>`).join('')}
 const prizeRow=c=>`<div class="cp-prizes">${prizes(c).map((p,i)=>pzCard(p,i,'sm')).join('')}</div>`;
@@ -32137,7 +32153,7 @@ const TABS={s:[['live',T('En cours','Live')],['rank',T('Classement','Ranking')],
 function paint(){[['view-competitions','s'],['view-admin-competitions','a']].forEach(([id,m])=>{const el=document.getElementById(id);if(!el||!el.classList.contains('active'))return;const st=m==='s'?S:A;
  if(!el.querySelector('.cp')){el.__h=null;el.innerHTML=`<div class="cp"><div class="cp-hero"><div class="cp-trophy">🏆</div><div><h2>${T('Compétitions','Competitions')}</h2><p>${m==='s'?T('Reçois des commandes, grimpe au classement, gagne des lots.','Get orders, climb the ranking, win prizes.'):T('Créez et pilotez vos compétitions.','Create and manage competitions.')}</p></div></div><div class="cp-tabs">${TABS[m].map(t=>`<button class="${t[0]===st.tab?'on':''}" onclick="alloComp.tab('${m}','${t[0]}')">${t[1]}</button>`).join('')}</div><div class="cp-c"></div></div>`}
  const c=el.querySelector('.cp-c');if(m==='a'&&st.tab==='new'){if(el.__h!=='form'){c.innerHTML=formHTML();el.__h='form'}return}
- const h=content(m);if(el.__h!==h){c.innerHTML=h;el.__h=h}})}
+ const h=(OFFAT&&m==='s'?`<div class="cp-off">📴 ${T('Hors ligne : dernières données enregistrées le','Offline: last saved data from')} ${(()=>{try{return new Date(OFFAT).toLocaleString(fr()?'fr-FR':'en-GB',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'})}catch(e){return''}})()}</div>`:'')+content(m);if(el.__h!==h){c.innerHTML=h;el.__h=h}})}
 function rebuild(id){const el=document.getElementById(id);if(el){el.innerHTML='';el.__h=null}paint()}
 const redraw=()=>{const e=document.getElementById('cpPrizes');if(e)e.innerHTML=prizesHTML()};
 function shrink(f){return new Promise((ok,ko)=>{const im=new Image(),u=URL.createObjectURL(f);im.onload=()=>{const s=Math.min(1,1000/Math.max(im.width,im.height)),c=document.createElement('canvas');c.width=im.width*s;c.height=im.height*s;c.getContext('2d').drawImage(im,0,0,c.width,c.height);URL.revokeObjectURL(u);c.toBlob(b=>b?ok(b):ko(new Error('image')),'image/jpeg',.82)};im.onerror=()=>ko(new Error('image'));im.src=u})}
@@ -34547,5 +34563,128 @@ window.alloRegWizard={show:show,next:next,back:back,step:function(){return cur;}
 #alloCompShare .cs-box>*{flex-shrink:0}
 #alloCompShare .cs-prev img{height:auto}
 </style>
+<style id="alloOffMediaCss">
+.cp-off{margin:0 0 10px;padding:9px 12px;border-radius:14px;background:rgba(246,196,83,.14);border:1px solid rgba(246,196,83,.5);color:#ffe9a6;font-size:12px;font-weight:700}
+</style>
+<script id="alloOffMedia">
+/* Images hors ligne : chaque image de produit déjà affichée est gardée (légère) sur l'appareil, puis réaffichée sans réseau. */
+(function(){
+'use strict';
+if(!('caches' in window))return;
+var NAME='allo-img-v1',IDX='allo_img_idx',MAX=420,MAXPX=900,RAW=110*1024;
+var known=new Set(),objs=new Map(),queue=[],busy=0,puts=0,cachep=null,idxT=null;
+function err(e){try{window.__alloErr&&window.__alloErr(e);}catch(_){}}
+function offline(){return navigator.onLine===false||window._alloNetDown===true;}
+function remote(u){return /^https?:\/\//i.test(u||'');}
+function eligible(u){return remote(u)&&u.indexOf('.supabase.co/storage/')>-1;}
+function cache(){return cachep||(cachep=caches.open(NAME));}
+try{JSON.parse(localStorage.getItem(IDX)||'[]').forEach(function(u){known.add(u);});}catch(_){}
+function saveIdx(){clearTimeout(idxT);idxT=setTimeout(function(){try{localStorage.setItem(IDX,JSON.stringify(Array.from(known)));}catch(_){}},800);}
+
+/* ---- enregistrement (en ligne seulement, en tâche de fond) ---- */
+async function store(u){
+  if(!eligible(u)||offline())return;
+  try{
+    if(navigator.connection&&navigator.connection.saveData)return;
+    var c=await cache();
+    if(await c.match(u)){known.add(u);return;}
+    var r=await fetch(u,{mode:'cors',credentials:'omit'});if(!r.ok)return;
+    var b=await r.blob();if(!/^image\//.test(b.type))return;
+    if(b.size>RAW){
+      try{
+        var bm=await createImageBitmap(b),s=Math.min(1,MAXPX/Math.max(bm.width,bm.height)),cv=document.createElement('canvas');
+        cv.width=Math.max(1,Math.round(bm.width*s));cv.height=Math.max(1,Math.round(bm.height*s));
+        var cx=cv.getContext('2d');cx.fillStyle='#fff';cx.fillRect(0,0,cv.width,cv.height);cx.drawImage(bm,0,0,cv.width,cv.height);
+        var nb=await new Promise(function(ok){cv.toBlob(ok,'image/jpeg',.82);});
+        if(nb&&nb.size<b.size)b=nb;if(bm.close)bm.close();
+      }catch(e){}
+    }
+    await c.put(u,new Response(b,{headers:{'Content-Type':b.type||'image/jpeg'}}));
+    known.add(u);saveIdx();
+    if(++puts%25===0)trim();
+  }catch(e){}
+}
+async function trim(){
+  try{var c=await cache(),ks=await c.keys(),extra=ks.length-MAX;
+    for(var i=0;i<extra;i++){await c.delete(ks[i]);known.delete(ks[i].url);}
+    if(extra>0)saveIdx();}catch(e){}
+}
+function schedule(u,front){
+  if(!eligible(u)||known.has(u))return;
+  var k=queue.indexOf(u);
+  if(k>-1){if(front&&k>0){queue.splice(k,1);queue.unshift(u);}return;}
+  if(front)queue.unshift(u);else queue.push(u);
+  pump();
+}
+function pump(){
+  if(busy>=3||!queue.length)return;
+  busy++;var u=queue.shift();
+  setTimeout(function(){store(u).then(function(){busy--;pump();});},40);
+  pump();
+}
+
+/* ---- affichage sans réseau ---- */
+async function objUrl(u){
+  if(objs.has(u))return objs.get(u);
+  var c=await cache(),r=await c.match(u);
+  if(!r){known.delete(u);saveIdx();return null;}
+  var o=URL.createObjectURL(await r.blob());objs.set(u,o);return o;
+}
+function swapImg(img){
+  var u=img.getAttribute('src');
+  if(!u||!remote(u)||!known.has(u))return false;
+  if(img.getAttribute('data-allo-off'))return true;
+  img.setAttribute('data-allo-off','1');
+  objUrl(u).then(function(o){if(o)img.src=o;else img.removeAttribute('data-allo-off');}).catch(function(){img.removeAttribute('data-allo-off');});
+  return true;
+}
+document.addEventListener('error',function(e){
+  var t=e.target;if(!t||t.tagName!=='IMG')return;
+  var u=t.getAttribute('src');
+  if(remote(u)&&known.has(u)&&!t.getAttribute('data-allo-off')){e.stopPropagation();swapImg(t);}
+},true);
+document.addEventListener('load',function(e){
+  var t=e.target;if(!t||t.tagName!=='IMG')return;
+  var u=t.getAttribute('src');if(eligible(u)&&!known.has(u))schedule(u);
+},true);
+
+/* images en arrière-plan (couvertures de compétitions, photos de lots, logos…) */
+var bgRe=/url\((['"]?)(https?:[^'")]+)\1\)/g;
+function handleBg(el){
+  var s=el.getAttribute&&el.getAttribute('style');if(!s||s.indexOf('url(')<0)return;
+  var m,list=[];bgRe.lastIndex=0;while((m=bgRe.exec(s)))list.push(m[2]);
+  list.forEach(function(u){
+    if(!eligible(u))return;
+    if(offline()){
+      if(known.has(u))objUrl(u).then(function(o){if(o){var cur=el.getAttribute('style')||'';if(cur.indexOf(u)>-1)el.setAttribute('style',cur.split(u).join(o));}});
+    }else schedule(u,true);   /* photos de lots, couvertures, logos : prioritaires */
+  });
+}
+function sweep(n){
+  if(!n||n.nodeType!==1)return;
+  if(n.hasAttribute&&n.hasAttribute('style'))handleBg(n);
+  if(!n.querySelectorAll)return;
+  [].forEach.call(n.querySelectorAll('[style*="url("]'),handleBg);
+  [].forEach.call(n.querySelectorAll('img'),function(im){
+    var u=im.getAttribute('src');if(!remote(u))return;
+    if(im.complete&&im.naturalWidth>0)schedule(u);
+    else if(im.complete&&offline()&&known.has(u))swapImg(im);
+  });
+}
+function start(){
+  try{
+    var mo=new MutationObserver(function(ms){ms.forEach(function(m){[].forEach.call(m.addedNodes,sweep);});});
+    mo.observe(document.documentElement,{childList:true,subtree:true});
+  }catch(e){err(e);}
+  cache().then(function(c){return c.keys();}).then(function(ks){
+    known.clear();ks.forEach(function(k){known.add(k.url);});saveIdx();sweep(document.body);
+  }).catch(err);
+  window.addEventListener('offline',function(){sweep(document.body);});
+  window.addEventListener('online',function(){sweep(document.body);});
+}
+if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',start);else start();
+window.alloImgCache={known:known,store:store,offline:offline,sweep:function(){sweep(document.body);}};
+})();
+</script>
 </body>
 </html>
