@@ -32059,10 +32059,21 @@ async function copyText(t,ok){try{await navigator.clipboard.writeText(t);shToast
 const shFile=c=>'allo-competition-'+String(c.title||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-zA-Z0-9]+/g,'-').replace(/^-|-$/g,'').slice(0,30).toLowerCase()+'.jpg';
 function shText(){const t=shSheet&&shSheet.querySelector('.cs-cap');return t?t.value:caption(SH.c)}
 function shDownload(){if(!SH)return;const a=document.createElement('a');a.href=SH.url;a.download=shFile(SH.c);document.body.appendChild(a);a.click();a.remove();shToast(T('Affiche téléchargée ✔','Poster downloaded ✔'))}
-function shNative(){if(!SH)return;const f=new File([SH.blob],shFile(SH.c),{type:'image/jpeg'}),text=shText();
- if(navigator.canShare&&navigator.canShare({files:[f]})&&navigator.share)navigator.share({files:[f],title:SH.c.title,text}).catch(e=>{if(e&&e.name==='AbortError')return;window.__alloErr&&window.__alloErr(e);shDownload()});
- else if(navigator.share)navigator.share({title:SH.c.title,text,url:compLink(SH.c.id)}).catch(()=>{});
- else shDownload()}
+/* Texte + lien copiés d'abord (beaucoup d'applications ignorent le texte quand une image est envoyée), puis partage de l'affiche */
+function shNative(){
+ if(!SH)return;const text=shText(),f=new File([SH.blob],shFile(SH.c),{type:'image/jpeg'});
+ try{if(navigator.clipboard&&navigator.clipboard.writeText)navigator.clipboard.writeText(text).catch(()=>{})}catch(e){}
+ const note=T('Description et lien copiés : colle-les dans ta publication si l’application ne les reprend pas.','Description and link copied: paste them into your post if the app does not keep them.');
+ if(navigator.canShare&&navigator.canShare({files:[f]})&&navigator.share){shToast(note);navigator.share({files:[f],title:SH.c.title,text}).catch(e=>{if(e&&e.name==='AbortError')return;window.__alloErr&&window.__alloErr(e);shDownload()})}
+ else if(navigator.share){shToast(note);navigator.share({title:SH.c.title,text}).catch(()=>{})}
+ else{shDownload();copyText(text,note)}
+}
+/* Partage du texte seul : description + lien partent toujours ensemble */
+function shTextLink(){
+ if(!SH&&!shSheet)return;const text=shText(),title=(SH&&SH.c&&SH.c.title)||'';
+ if(navigator.share)navigator.share({title,text}).catch(e=>{if(e&&e.name==='AbortError')return;window.__alloErr&&window.__alloErr(e);copyText(text,T('Description et lien copiés !','Description and link copied!'))});
+ else copyText(text,T('Description et lien copiés !','Description and link copied!'))
+}
 function shNet(k){if(!SH)return;const url=compLink(SH.c.id),text=shText(),u=encodeURIComponent(url),t=encodeURIComponent(text);
  const go={wa:'https://wa.me/?text='+t,fb:'https://www.facebook.com/sharer/sharer.php?u='+u+'&quote='+t,tg:'https://t.me/share/url?url='+u+'&text='+t}[k];
  if(go)window.open(go,'_blank','noopener')}
@@ -32072,13 +32083,14 @@ async function share(id){
  shSheet.innerHTML=`<div class="cs-box" role="dialog" aria-modal="true"><div class="cs-top"><b>📣 ${T('Partager la compétition','Share the competition')}</b><button type="button" class="cs-x" aria-label="${T('Fermer','Close')}">×</button></div>
 <div class="cs-prev"><span class="cs-wait">${T('Création de l’affiche…','Creating the poster…')}</span></div>
 <label class="cs-lb">${T('Texte à publier (modifiable)','Caption (editable)')}</label><textarea class="cs-cap" rows="6">${esc(caption(c))}</textarea>
-<button type="button" class="cs-main" data-a="native" disabled>📤 ${T('Partager l’affiche + le lien','Share poster + link')}</button>
+<button type="button" class="cs-main" data-a="native" disabled>📤 ${T('Partager l’affiche (texte copié)','Share poster (text copied)')}</button>
+<button type="button" class="cs-main cs-alt" data-a="textshare">🔗 ${T('Partager la description + le lien','Share description + link')}</button>
 <div class="cs-nets"><button type="button" class="cs-net wa" data-a="wa">WhatsApp</button><button type="button" class="cs-net fb" data-a="fb">Facebook</button><button type="button" class="cs-net tg" data-a="tg">Telegram</button></div>
 <div class="cs-row"><button type="button" class="cs-sm" data-a="dl" disabled>⬇️ ${T('Affiche','Poster')}</button><button type="button" class="cs-sm" data-a="link">🔗 ${T('Lien','Link')}</button><button type="button" class="cs-sm" data-a="txt">📋 ${T('Texte','Text')}</button></div>
-<p class="cs-hint">${T('TikTok, Instagram, statut WhatsApp : télécharge l’affiche puis publie-la avec le texte copié.','TikTok, Instagram, WhatsApp status: download the poster, then post it with the copied text.')}</p></div>`;
+<p class="cs-hint">${T('Facebook, Instagram et TikTok ignorent souvent le texte envoyé avec une image : le texte est copié automatiquement, colle-le dans ta publication. Pour envoyer le lien et la description seuls, utilise le bouton « Partager la description + le lien ».','Facebook, Instagram and TikTok often drop the text sent with an image: it is copied automatically, paste it into your post. To send only the link and description, use “Share description + link”.')}</p></div>`;
  shSheet.classList.add('show');
  shSheet.onclick=e=>{if(e.target===shSheet){shClose();return}const b=e.target.closest&&e.target.closest('.cs-x,[data-a]');if(!b)return;if(b.classList.contains('cs-x'))return shClose();
-  const a=b.getAttribute('data-a');if(a==='native')shNative();else if(a==='dl')shDownload();else if(a==='link')copyText(compLink(c.id),T('Lien copié !','Link copied!'));else if(a==='txt')copyText(shText(),T('Texte copié !','Text copied!'));else shNet(a)};
+  const a=b.getAttribute('data-a');if(a==='native')shNative();else if(a==='textshare')shTextLink();else if(a==='dl')shDownload();else if(a==='link')copyText(compLink(c.id),T('Lien copié !','Link copied!'));else if(a==='txt')copyText(shText(),T('Texte copié !','Text copied!'));else shNet(a)};
  const sig=[c.title,c.goal,c.ends_at,JSON.stringify(c.prizes),lang].join('|'),k=c.id;
  const pr=(posterCache[k]&&posterCache[k].sig===sig)?posterCache[k].p:(posterCache[k]={sig,p:buildPoster(c)}).p;
  try{const blob=await pr;if(!shSheet.classList.contains('show'))return;const url=URL.createObjectURL(blob);SH={c,blob,url};
@@ -34684,6 +34696,107 @@ function start(){
 }
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',start);else start();
 window.alloImgCache={known:known,store:store,offline:offline,sweep:function(){sweep(document.body);}};
+})();
+</script>
+<style id="alloCompShareCss2">
+#alloCompShare .cs-alt{background:linear-gradient(180deg,#4a90ff,#1a52c9);border-color:rgba(255,255,255,.5);color:#fff;min-height:46px}
+</style>
+<style id="alloSignupPromptCss">
+#alloSignupBar{position:fixed;left:12px;right:12px;bottom:calc(92px + env(safe-area-inset-bottom,0px));z-index:100001;max-width:520px;margin:0 auto;padding:12px 14px;border-radius:20px;background:linear-gradient(180deg,rgba(12,42,112,.97),rgba(6,26,74,.98));border:1px solid rgba(40,235,170,.5);box-shadow:0 14px 34px rgba(0,0,0,.5);color:#fff;font-family:'Montserrat',system-ui,sans-serif;animation:sbUp .25s ease-out}
+@keyframes sbUp{from{transform:translateY(14px);opacity:0}to{transform:none;opacity:1}}
+@media (prefers-reduced-motion:reduce){#alloSignupBar{animation:none}}
+#alloSignupBar .sb-t{display:flex;flex-direction:column;gap:2px;margin-bottom:10px;font-size:13px}
+#alloSignupBar .sb-t b{font-size:15px;font-weight:900}
+#alloSignupBar .sb-t span{opacity:.9}
+#alloSignupBar .sb-t i{font-style:normal;font-weight:900;color:#52f0b6}
+#alloSignupBar .sb-b{display:flex;gap:8px}
+#alloSignupBar button{flex:1;min-height:44px;border-radius:14px;border:1px solid rgba(255,255,255,.45);font:inherit;font-size:13px;font-weight:900;cursor:pointer;color:#fff;background:rgba(255,255,255,.1)}
+#alloSignupBar .sb-go{flex:1.3;background:linear-gradient(180deg,#52f0b6,#14e096 50%,#08a56a);color:#03231a;border-color:rgba(255,255,255,.6)}
+#registerFormCard .rw-assure{margin:0 0 12px;padding:8px 10px;border-radius:12px;background:rgba(20,224,150,.12);border:1px solid rgba(40,235,170,.4);font-size:11.5px;font-weight:700;text-align:center;line-height:1.5}
+#registerFormCard .rw-guest{display:none;margin-top:10px;min-height:44px}
+#loginView.auth-gate-mode #registerFormCard .rw-guest{display:block}
+</style>
+<script id="alloSignupPrompt">
+/* Visiteurs sans compte : après 3 s sur l'accueil, on les amène à la création de compte (avec possibilité de rester visiteur). */
+(function(){
+'use strict';
+var DELAY=3000,SNOOZE=3*864e5,K_DISMISS='allo_signup_dismissed',K_HAS='allo_has_account',K_SESS='allo_signup_prompted';
+function err(e){try{window.__alloErr&&window.__alloErr(e);}catch(_){}}
+function en(){try{return lang==='en';}catch(_){return false;}}
+function T(f,e){return en()?e:f;}
+function $(id){return document.getElementById(id);}
+function ls(k,v){try{if(v===undefined)return localStorage.getItem(k);localStorage.setItem(k,v);}catch(_){}return null;}
+function ss(k,v){try{if(v===undefined)return sessionStorage.getItem(k);sessionStorage.setItem(k,v);}catch(_){}return null;}
+function logged(){try{return typeof isLoggedIn==='function'&&isLoggedIn();}catch(_){return false;}}
+function hasStoredSession(){try{return typeof alloStoredSessionUserId==='function'&&!!alloStoredSessionUserId();}catch(_){return false;}}
+function deepLink(){
+  try{var q=new URLSearchParams(location.search);return q.has('product')||q.has('competition')||q.has('ref');}catch(_){return false;}
+}
+function loaderGone(){
+  var L=$('alloLoader');if(!L)return true;
+  var cs=getComputedStyle(L);return cs.display==='none'||cs.visibility==='hidden'||parseFloat(cs.opacity)===0;
+}
+function onHome(){var v=document.querySelector('.view.active');return !!v&&v.id==='view-home';}
+function gateOpen(){var l=$('loginView');return !!l&&getComputedStyle(l).display!=='none';}
+function eligible(){
+  if(logged()){ls(K_HAS,'1');return false;}           /* un compte existe : on retient qu'il sait se connecter */
+  if(ls(K_HAS)==='1'||ss(K_SESS)==='1')return false;
+  var d=Number(ls(K_DISMISS)||0);if(d&&Date.now()-d<SNOOZE)return false;
+  if(deepLink()||navigator.onLine===false)return false;
+  if(hasStoredSession()&&!(typeof authReady!=='undefined'&&authReady))return false;   /* session en cours de vérification */
+  return loaderGone()&&onHome()&&!gateOpen()&&document.visibilityState==='visible';
+}
+
+var bar=null,timer=null,deadline=0;
+function stop(){clearInterval(timer);timer=null;if(bar){bar.remove();bar=null;}}
+function go(){
+  stop();ss(K_SESS,'1');
+  try{
+    openAuthGate(T('Crée ton compte gratuit en 1 minute : commander, vendre et suivre tes commandes.','Create your free account in 1 minute: order, sell and track your orders.'));
+    showRegister();
+  }catch(e){err(e);}
+}
+function later(){ls(K_DISMISS,String(Date.now()));ss(K_SESS,'1');stop();}
+function startCountdown(){
+  if(bar||timer)return;
+  bar=document.createElement('div');bar.id='alloSignupBar';bar.setAttribute('role','status');
+  bar.innerHTML='<div class="sb-t"><b>👋 '+T('Bienvenue sur Allo !','Welcome to Allo!')+'</b><span>'+T('Création de ton compte dans','Creating your account in')+' <i id="sbN">3</i> s</span></div>'
+    +'<div class="sb-b"><button type="button" class="sb-go">'+T('Créer mon compte','Create my account')+'</button><button type="button" class="sb-no">'+T('Je regarde d’abord','Let me look first')+'</button></div>';
+  document.body.appendChild(bar);
+  bar.querySelector('.sb-go').onclick=go;bar.querySelector('.sb-no').onclick=later;
+  deadline=Date.now()+DELAY;
+  timer=setInterval(function(){
+    /* on arrête si la personne quitte l'accueil ou si la situation change */
+    if(!eligible()&&!(bar&&logged()===false&&onHome()&&!gateOpen()&&loaderGone())){stop();return;}
+    if(logged()){stop();return;}
+    var left=Math.max(0,Math.ceil((deadline-Date.now())/1000)),n=$('sbN');if(n)n.textContent=left;
+    if(Date.now()>=deadline)go();
+  },200);
+}
+/* surveillance : dès que l'accueil est affiché à un visiteur, on lance le compte à rebours */
+var poll=setInterval(function(){
+  try{
+    if(logged()){ls(K_HAS,'1');clearInterval(poll);return;}
+    if(ss(K_SESS)==='1'){clearInterval(poll);return;}
+    if(eligible()){clearInterval(poll);startCountdown();}
+  }catch(e){err(e);}
+},400);
+setTimeout(function(){clearInterval(poll);},120000);
+
+/* page de création : une phrase qui rassure en haut de l'assistant */
+function assure(){
+  var c=$('registerFormCard');if(!c||c.querySelector('.rw-assure'))return;
+  var p=document.createElement('p');p.className='rw-assure';
+  p.textContent=T('✔ Gratuit  ·  ✔ Environ 1 minute  ·  ✔ Tu peux corriger avant de valider','✔ Free  ·  ✔ About 1 minute  ·  ✔ You can edit before confirming');
+  c.insertBefore(p,c.firstChild);
+  /* sortie toujours visible : on peut rester visiteur depuis l'assistant */
+  var g=document.createElement('button');g.type='button';g.className='btn btn-ghost btn-block rw-guest';
+  g.textContent=T('Continuer sans compte','Continue without an account');
+  g.onclick=function(){try{closeAuthGateContinueBrowsing();}catch(e){err(e);}};
+  c.appendChild(g);
+}
+var _sr=window.showRegister;
+if(typeof _sr==='function'){window.showRegister=showRegister=function(){var r=_sr.apply(this,arguments);try{assure();}catch(e){err(e);}return r;};}
 })();
 </script>
 </body>
