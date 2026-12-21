@@ -34715,17 +34715,28 @@ window.alloImgCache={known:known,store:store,offline:offline,sweep:function(){sw
 #registerFormCard .rw-assure{margin:0 0 12px;padding:8px 10px;border-radius:12px;background:rgba(20,224,150,.12);border:1px solid rgba(40,235,170,.4);font-size:11.5px;font-weight:700;text-align:center;line-height:1.5}
 #registerFormCard .rw-guest{display:none;margin-top:10px;min-height:44px}
 #loginView.auth-gate-mode #registerFormCard .rw-guest{display:block}
+#alloInstallBar{position:fixed;left:12px;right:12px;bottom:calc(92px + env(safe-area-inset-bottom,0px));z-index:100001;max-width:520px;margin:0 auto;padding:12px 14px;border-radius:20px;display:grid;grid-template-columns:44px 1fr;gap:4px 12px;align-items:center;background:linear-gradient(180deg,rgba(12,42,112,.98),rgba(6,26,74,.99));border:1px solid rgba(130,195,255,.5);box-shadow:0 14px 34px rgba(0,0,0,.5);color:#fff;font-family:'Montserrat',system-ui,sans-serif;animation:sbUp .25s ease-out}
+#alloInstallBar img,#alloInstallBar .ib-ph{width:44px;height:44px;border-radius:12px;grid-row:1;grid-column:1;display:grid;place-items:center;font-size:24px}
+#alloInstallBar .ib-t{display:flex;flex-direction:column;gap:2px;font-size:12px}
+#alloInstallBar .ib-t b{font-size:14px;font-weight:900}
+#alloInstallBar .ib-t span{opacity:.85}
+#alloInstallBar .ib-b{grid-column:1 / -1;display:flex;gap:8px;margin-top:8px}
+#alloInstallBar button{flex:1;min-height:44px;border-radius:14px;border:1px solid rgba(255,255,255,.45);font:inherit;font-size:13px;font-weight:900;cursor:pointer;color:#fff;background:rgba(255,255,255,.1)}
+#alloInstallBar .ib-go{flex:1.3;background:linear-gradient(180deg,#52f0b6,#14e096 50%,#08a56a);color:#03231a;border-color:rgba(255,255,255,.6)}
+@media (prefers-reduced-motion:reduce){#alloInstallBar{animation:none}}
 </style>
 <script id="alloSignupPrompt">
 /* Visiteurs sans compte : après 3 s sur l'accueil, on les amène à la création de compte (avec possibilité de rester visiteur). */
 (function(){
 'use strict';
-var DELAY=3000,SNOOZE=3*864e5,K_DISMISS='allo_signup_dismissed',K_HAS='allo_has_account',K_SESS='allo_signup_prompted';
+var DELAY=3000,SNOOZE=3*864e5,K_DISMISS='allo_signup_dismissed',K_HAS='allo_has_account',K_SESS='allo_signup_prompted',K_IDIS='allo_install_dismissed',K_ISESS='allo_install_prompted';
 function err(e){try{window.__alloErr&&window.__alloErr(e);}catch(_){}}
 function en(){try{return lang==='en';}catch(_){return false;}}
 function T(f,e){return en()?e:f;}
 function $(id){return document.getElementById(id);}
 function ls(k,v){try{if(v===undefined)return localStorage.getItem(k);localStorage.setItem(k,v);}catch(_){}return null;}
+function lsDel(k){try{localStorage.removeItem(k);}catch(_){}}
+function ssDel(k){try{sessionStorage.removeItem(k);}catch(_){}}
 function ss(k,v){try{if(v===undefined)return sessionStorage.getItem(k);sessionStorage.setItem(k,v);}catch(_){}return null;}
 function logged(){try{return typeof isLoggedIn==='function'&&isLoggedIn();}catch(_){return false;}}
 function hasStoredSession(){try{return typeof alloStoredSessionUserId==='function'&&!!alloStoredSessionUserId();}catch(_){return false;}}
@@ -34739,8 +34750,8 @@ function loaderGone(){
 function onHome(){var v=document.querySelector('.view.active');return !!v&&v.id==='view-home';}
 function gateOpen(){var l=$('loginView');return !!l&&getComputedStyle(l).display!=='none';}
 function eligible(){
-  if(logged()){ls(K_HAS,'1');return false;}           /* un compte existe : on retient qu'il sait se connecter */
-  if(ls(K_HAS)==='1'||ss(K_SESS)==='1')return false;
+  if(logged())return false;
+  if(ss(K_SESS)==='1')return false;
   var d=Number(ls(K_DISMISS)||0);if(d&&Date.now()-d<SNOOZE)return false;
   if(deepLink()||navigator.onLine===false)return false;
   if(hasStoredSession()&&!(typeof authReady!=='undefined'&&authReady))return false;   /* session en cours de vérification */
@@ -34750,13 +34761,13 @@ function eligible(){
 var bar=null,timer=null,deadline=0;
 function stop(){clearInterval(timer);timer=null;if(bar){bar.remove();bar=null;}}
 function go(){
-  stop();ss(K_SESS,'1');
+  stop();ss(K_SESS,'1');window._alloSignupFlow=true;watchLogin();
   try{
     openAuthGate(T('Crée ton compte gratuit en 1 minute : commander, vendre et suivre tes commandes.','Create your free account in 1 minute: order, sell and track your orders.'));
     showRegister();
   }catch(e){err(e);}
 }
-function later(){ls(K_DISMISS,String(Date.now()));ss(K_SESS,'1');stop();}
+function later(){ls(K_DISMISS,String(Date.now()));ss(K_SESS,'1');stop();scheduleInstall();}
 function startCountdown(){
   if(bar||timer)return;
   bar=document.createElement('div');bar.id='alloSignupBar';bar.setAttribute('role','status');
@@ -34776,12 +34787,49 @@ function startCountdown(){
 /* surveillance : dès que l'accueil est affiché à un visiteur, on lance le compte à rebours */
 var poll=setInterval(function(){
   try{
-    if(logged()){ls(K_HAS,'1');clearInterval(poll);return;}
+    if(logged()){clearInterval(poll);return;}
     if(ss(K_SESS)==='1'){clearInterval(poll);return;}
     if(eligible()){clearInterval(poll);startCountdown();}
   }catch(e){err(e);}
 },400);
 setTimeout(function(){clearInterval(poll);},120000);
+
+
+/* ---------- proposition d'installation (après l'étape création de compte) ---------- */
+function installed(){try{return (typeof alloIsInstalled==='function'&&alloIsInstalled())||(typeof isAlloRunningAsApp==='function'&&isAlloRunningAsApp());}catch(_){return false;}}
+var instBar=null,instT=null,loginW=null;
+function scheduleInstall(){clearTimeout(instT);instT=setTimeout(showInstall,800);}
+function hideInstall(){if(instBar){instBar.remove();instBar=null;}}
+function showInstall(){
+  try{
+    if(instBar||installed()||ss(K_ISESS)==='1')return;
+    var d=Number(ls(K_IDIS)||0);if(d&&Date.now()-d<SNOOZE)return;
+    if(gateOpen()||$('alloSignupBar'))return;
+    ss(K_ISESS,'1');
+    var ic='';try{ic=ALLO_ICON_192||'';}catch(_){}
+    instBar=document.createElement('div');instBar.id='alloInstallBar';instBar.setAttribute('role','dialog');
+    instBar.innerHTML=(ic?'<img alt="" src="'+ic+'">':'<span class="ib-ph">📲</span>')
+      +'<div class="ib-t"><b>'+T('Installe Allo sur ton téléphone','Install Allo on your phone')+'</b><span>'+T('Ouverture plus rapide, même avec peu de réseau.','Faster to open, even with a weak connection.')+'</span></div>'
+      +'<div class="ib-b"><button type="button" class="ib-go">'+T('Installer','Install')+'</button><button type="button" class="ib-no">'+T('Plus tard','Later')+'</button></div>';
+    document.body.appendChild(instBar);
+    instBar.querySelector('.ib-go').onclick=function(){hideInstall();try{installPWA();}catch(e){err(e);}};
+    instBar.querySelector('.ib-no').onclick=function(){ls(K_IDIS,String(Date.now()));hideInstall();};
+  }catch(e){err(e);}
+}
+/* la personne crée son compte ou se connecte pendant ce parcours : on propose l'installation juste après */
+function watchLogin(){
+  clearInterval(loginW);var n=0;
+  loginW=setInterval(function(){
+    if(++n>1500){clearInterval(loginW);return;}
+    if(logged()){clearInterval(loginW);scheduleInstall();}
+  },1000);
+}
+/* « Continuer sans compte » */
+var _cg=window.closeAuthGateContinueBrowsing;
+if(typeof _cg==='function'){window.closeAuthGateContinueBrowsing=closeAuthGateContinueBrowsing=function(){var r=_cg.apply(this,arguments);try{if(window._alloSignupFlow)scheduleInstall();}catch(e){err(e);}return r;};}
+/* Déconnexion : au prochain accès, tout recommence (création de compte, puis installation) */
+var _lo=window.doLogout;
+if(typeof _lo==='function'){window.doLogout=doLogout=function(){try{lsDel(K_HAS);lsDel(K_DISMISS);lsDel(K_IDIS);ssDel(K_SESS);ssDel(K_ISESS);window._alloSignupFlow=false;}catch(e){err(e);}return _lo.apply(this,arguments);};}
 
 /* page de création : une phrase qui rassure en haut de l'assistant */
 function assure(){
