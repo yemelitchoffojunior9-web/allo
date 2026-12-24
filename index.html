@@ -27038,8 +27038,8 @@ function copyShop(){var s=myShop();if(!s)return;var url=shopLink(s);(navigator.c
 /* =====================================================
    9) MODE ÉCONOMIE DE DONNÉES + hors ligne
    ===================================================== */
-function saver(){try{return localStorage.getItem('allo_datasaver')==='1';}catch(e){return false;}}
-function applySaver(){document.documentElement.classList.toggle('ds-on',saver());
+function saver(){return true;}   /* économie de données : toujours active, plus d'interrupteur */
+function applySaver(){document.documentElement.classList.remove('ds-on');   /* les animations restent actives */
   document.querySelectorAll('img:not([loading])').forEach(function(i){i.loading='lazy';i.decoding='async';if(saver())i.setAttribute('fetchpriority','low');});}
 function toggleSaver(){try{localStorage.setItem('allo_datasaver',saver()?'0':'1');}catch(e){err(e);}applySaver();paintTools();toast(saver()?T('Mode économie de données activé','Data saver on'):T('Mode économie de données désactivé','Data saver off'));}
 var FX_WIFI='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path class="a3" d="M2 9a15 15 0 0 1 20 0"/><path class="a2" d="M5 12.5a10.5 10.5 0 0 1 14 0"/><path class="a1" d="M8.5 16a5.5 5.5 0 0 1 7 0"/><circle class="dot" cx="12" cy="19.6" r="1.3" fill="currentColor" stroke="none"/><path class="sl" d="M3.5 3.5l17 17"/></svg>';
@@ -27084,7 +27084,6 @@ window.addEventListener('online',function(){netBanner();setTimeout(alloSilentRef
 window.addEventListener('offline',function(){netBanner();});
 /* Accessibles depuis le chargement des données (autre bloc de script). */
 window.netBanner=netBanner;window.alloScheduleRetry=alloScheduleRetry;window.alloSilentRefresh=alloSilentRefresh;
-(function(){try{var c=navigator.connection;if(c&&!localStorage.getItem('allo_datasaver')&&!localStorage.getItem('allo_ds_asked')&&(c.saveData||/(^|-)2g$/.test(c.effectiveType||''))){localStorage.setItem('allo_ds_asked','1');setTimeout(function(){toast(T('Connexion lente détectée : activez le mode économie de données dans votre profil.','Slow connection: turn on data saver in your profile.'));},6000);}}catch(e){}})();
 new MutationObserver(function(ms){if(!saver())return;ms.forEach(function(m){m.addedNodes.forEach(function(n){if(n.nodeType===1){(n.tagName==='IMG'?[n]:n.querySelectorAll?n.querySelectorAll('img'):[]).forEach(function(i){if(!i.hasAttribute('fetchpriority'))i.setAttribute('fetchpriority','low');if(!i.getAttribute('loading'))i.loading='lazy';});}});});}).observe(document.documentElement,{childList:true,subtree:true});
 
 /* =====================================================
@@ -27103,7 +27102,6 @@ function paintTools(){
   if(own)b.push('<button type="button" onclick="alloFx.stats()">📈 '+T('Statistiques','Statistics')+'</button>');
   if(shop)b.push('<button type="button" onclick="alloFx.qr()">🔗 '+T('QR boutique','Shop QR')+'</button>');
   if(u.role==='admin')b.push('<button type="button" onclick="alloFx.usage()">📊 '+T('Usage','Usage')+'</button>');
-  b.push('<button type="button" class="'+(saver()?'on':'')+'" onclick="alloFx.saver()">📶 '+T('Éco données','Data saver')+' · '+(saver()?'ON':'OFF')+'</button>');
   box.innerHTML=b.join('');
 }
 var _ra=window.renderAccount;
