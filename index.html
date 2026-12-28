@@ -16038,7 +16038,7 @@ function renderShopsBrowser() {
           ${isSub ? '✓ '+t('subscribed') : '+ '+t('subscribe')}
         </button>
       </div>
-      <div class="shop-card" style="cursor:default;margin-bottom:16px">
+      <div class="shop-card ax-hero" style="cursor:default;margin-bottom:16px">
         <div class="shop-cover ${shop.coverImage?'has-img':''}" style="${shop.coverImage?`background-image:url('${shop.coverImage}');background-size:cover;background-position:center`:''}">
           ${shop.coverImage?'':'<span class="shop-cover-fallback">🏪</span>'}
         </div>
@@ -16101,36 +16101,41 @@ function renderShopsBrowser() {
     const isSub = subs.includes(s.id);
     const preview = prods.slice(0, 4);
     const zones = Array.isArray(s.deliveryZones) ? s.deliveryZones : [];
-    const coverStyle = s.coverImage
-      ? `background-image:url('${s.coverImage}');background-size:cover;background-position:center`
-      : '';
-    const coverClass = s.coverImage ? 'shop-cover has-img' : 'shop-cover';
-    return `<div class="shop-card" onclick="selectedShopBrowseId='${s.id}';renderShopsBrowser()">
-      <div class="${coverClass}" style="${coverStyle}">
-        ${s.coverImage ? '' : '<span class="shop-cover-fallback">🏪</span>'}
-        <div class="shop-badge">${isSub ? '<span class="status-pill status-ok">'+t('subscribed')+'</span>' : ''}</div>
+    const cert = typeof isShopCertified === 'function' && isShopCertified(s);
+    const canChat = s.ownerId && String(s.ownerId) !== String(currentUser.id);
+    const open = `selectedShopBrowseId='${s.id}';renderShopsBrowser()`;
+    return `<article class="shop-card ax-card${cert ? ' ax-cert' : ''}" onclick="${open}">
+      <div class="ax-media">
+        ${s.coverImage ? `<img loading="lazy" decoding="async" src="${s.coverImage}" alt="">` : '<span class="ax-empty">🏪</span>'}
+        ${isSub ? `<span class="ax-flag">✓ ${t('subscribed')}</span>` : ''}
         ${window.alloPins ? alloPins.btn('shop', s.id) : ''}
-        ${s.ownerId && String(s.ownerId)!==String(currentUser.id) ? `<button class="btn btn-sm btn-accent" style="position:absolute;left:8px;bottom:8px" onclick="event.stopPropagation();chatWithOwner('${s.ownerId}')">💬</button>` : ''}
       </div>
-      <div class="shop-card-body">
-        <h3>${s.name}${(typeof isShopCertified==='function'&&isShopCertified(s))?' '+certBadgeHTML():''}</h3>
-        <p>${displayShopDesc(s.description, s)}</p>
-        ${window.alloShopCodes ? alloShopCodes(s) : ''}
-        <div class="shop-meta">
-          <span>${prods.length} ${prods.length>1?t('products_s'):t('product_s')}</span>
-          <span>👥 ${formatSubscribersLabel(countShopSubscribers(s.id))}</span>
-          ${prods.length ? `<span>${t('from')} ${formatMoney(Math.min(...prods.map(p=>p.price)))}</span>` : ''}
+      <div class="ax-body">
+        <div class="ax-id">
+          <div class="ax-mono">${String(s.name || 'A').trim().charAt(0).toUpperCase()}</div>
+          <div class="ax-title"><h3>${s.name}</h3>${cert ? certBadgeHTML() : ''}</div>
         </div>
-        ${zones.length ? `<div class="shop-zones-row">${zones.slice(0,4).map(z => '<span class="shop-zone-tag">📍 '+z+'</span>').join('')}${zones.length>4?'<span class="shop-zone-tag">+'+ (zones.length-4)+'</span>':''}</div>` : ''}
-        ${preview.length ? `<div class="shop-preview">
+        <p class="ax-desc">${displayShopDesc(s.description, s)}</p>
+        <div class="ax-stats">
+          <div><b>${prods.length}</b><small>${prods.length>1?t('products_s'):t('product_s')}</small></div>
+          <div><b>👥</b><small>${formatSubscribersLabel(countShopSubscribers(s.id))}</small></div>
+          ${prods.length ? `<div><b>${formatMoney(Math.min(...prods.map(p=>p.price)))}</b><small>${t('from')}</small></div>` : ''}
+        </div>
+        ${preview.length ? `<div class="shop-preview ax-preview">
           ${preview.map(p => p.image
             ? `<div class="mini"><img loading="lazy" decoding="async" src="${p.image}" alt=""></div>`
-            : `<div class="mini">${p.icon||'📦'}</div>`
-          ).join('')}
-          ${prods.length > 4 ? `<div class="mini" style="font-size:11px;color:var(--text-muted)">+${prods.length-4}</div>` : ''}
+            : `<div class="mini">${p.icon||'📦'}</div>`).join('')}
+          ${prods.length > 4 ? `<div class="mini ax-more">+${prods.length-4}</div>` : ''}
         </div>` : ''}
+        ${zones.length ? `<div class="shop-zones-row">${zones.slice(0,4).map(z => '<span class="shop-zone-tag">📍 '+z+'</span>').join('')}${zones.length>4?'<span class="shop-zone-tag">+'+(zones.length-4)+'</span>':''}</div>` : ''}
+        ${window.alloShopCodes ? alloShopCodes(s) : ''}
+        <div class="ax-actions" onclick="event.stopPropagation()">
+          <button class="ax-btn ax-main" onclick="${open}">${lang==='en'?'Visit shop':'Visiter la boutique'}</button>
+          <button class="ax-btn" onclick="toggleSubscribe('${s.id}')">${isSub ? '✓ '+t('subscribed') : '+ '+t('subscribe')}</button>
+          ${canChat ? `<button class="ax-btn" onclick="chatWithOwner('${s.ownerId}')">💬 Message</button>` : ''}
+        </div>
       </div>
-    </div>`;
+    </article>`;
   }
 
   const isPin = s => !!(window.alloPins && alloPins.isPinned('shop', s.id));
@@ -16682,19 +16687,33 @@ function renderClientSpace() {
       const mine = myCompanies.has(cid);
       const owner = String(c.ownerId || '') === String(currentUser.id);
       const pending = myPending.has(cid);
+      const en = lang === 'en';
+      const catalog = (data.shops || []).find(x => x && x.isCompanyCatalog && String(x.companyId || '') === cid);
+      const cover = catalog && catalog.coverImage;
       let action = '';
-      if (mine) action = `<button class="btn btn-sm btn-accent" onclick="openClientCompanySpace('${cid}', this)">${lang==='en'?'Enter to shop':'Entrer pour faire les achats'}</button>`;
-      else if (pending) action = `<span class="badge">${lang==='en'?'Request pending':'Demande en attente'}</span>`;
-      else if (canRequest && !owner) action = `<button class="btn btn-sm btn-ghost" onclick="requestToJoinCompany('${cid}')">${lang==='en'?'Become a client':'Devenir client'}</button>`;
-      else if (owner) action = `<span class="badge">${lang==='en'?'Your company':'Votre entreprise'}</span>`;
-      return `<div class="card" style="margin-bottom:9px;display:flex;align-items:center;gap:12px;flex-wrap:wrap">
-        ${window.alloPins ? alloPins.btn('company', cid).replace('class="pin-btn', 'class="pin-btn inline') : ''}
-        <div class="ccc-ico" style="width:42px;height:42px;border-radius:13px;display:flex;align-items:center;justify-content:center;background:var(--surface-2);font-size:21px">🏢</div>
-        <div style="flex:1;min-width:180px">
-          <div style="font-weight:800">${escapeCompanyText(c.name || (lang==='en'?'Company':'Entreprise'))}</div>
-          <div class="ccc-sub">${mine ? (lang==='en'?'You are already a client':'Vous êtes déjà client') : pending ? (lang==='en'?'Your request is waiting for the company':'Votre demande attend la réponse de l’entreprise') : (lang==='en'?'Company on Allo':'Entreprise sur Allo')}</div>
-        </div>${(!mine && !owner) ? `<button class="btn btn-sm btn-ghost" onclick="openCompanyPreview('${cid}')">👁️ ${lang==='en'?'View products':'Voir les produits'}</button>` : ''}${!owner ? `<button class="btn btn-sm btn-ghost" onclick="chatWithOwner('${c.ownerId||''}')">💬</button>` : ''}${action}
-      </div>`;
+      if (mine) action = `<button class="ax-btn ax-main" onclick="openClientCompanySpace('${cid}', this)">${en?'Enter to shop':'Entrer pour faire les achats'}</button>`;
+      else if (pending) action = `<span class="ax-btn ax-state">⏳ ${en?'Request pending':'Demande en attente'}</span>`;
+      else if (canRequest && !owner) action = `<button class="ax-btn ax-main" onclick="requestToJoinCompany('${cid}')">${en?'Become a client':'Devenir client'}</button>`;
+      else if (owner) action = `<span class="ax-btn ax-state">${en?'Your company':'Votre entreprise'}</span>`;
+      return `<article class="ax-card ax-company">
+        <div class="ax-media">
+          ${cover ? `<img loading="lazy" decoding="async" src="${cover}" alt="">` : '<span class="ax-empty">🏢</span>'}
+          ${mine ? `<span class="ax-flag">✓ ${en?'Client':'Vous êtes client'}</span>` : ''}
+          ${window.alloPins ? alloPins.btn('company', cid) : ''}
+        </div>
+        <div class="ax-body">
+          <div class="ax-id">
+            <div class="ax-mono">${escapeCompanyText(String(c.name || 'E').trim().charAt(0).toUpperCase())}</div>
+            <div class="ax-title"><h3>${escapeCompanyText(c.name || (en?'Company':'Entreprise'))}</h3></div>
+          </div>
+          <p class="ax-desc">${escapeCompanyText(c.description || (en?'Company on Allo':'Entreprise sur Allo'))}</p>
+          <div class="ax-actions">
+            ${action}
+            ${(!mine && !owner) ? `<button class="ax-btn" onclick="openCompanyPreview('${cid}')">👁️ ${en?'View products':'Voir les produits'}</button>` : ''}
+            ${!owner ? `<button class="ax-btn" onclick="chatWithOwner('${c.ownerId||''}')">💬 Message</button>` : ''}
+          </div>
+        </div>
+      </article>`;
     }).join('') : `<div class="empty">${lang==='en'?'No company is available yet.':'Aucune entreprise disponible pour le moment.'}</div>`}
   `;
 
@@ -34976,5 +34995,40 @@ window.alloPinned=isPinned;
 var _t=setInterval(function(){try{ensure();}catch(_){}} ,4000);setTimeout(function(){clearInterval(_t);setInterval(function(){try{ensure();}catch(_){}},15000);},60000);
 })();
 </script>
+<style id="axCardsCss">
+.shop-card.ax-card,.ax-card{display:block;margin:0 0 18px!important;padding:0!important;overflow:hidden;border-radius:24px!important;background:#0c1630!important;border:1px solid rgba(160,190,255,.18)!important;box-shadow:0 18px 40px -18px rgba(0,0,0,.75)!important;color:#eef3ff;transition:transform .2s,border-color .2s}
+.ax-card.shop-card{cursor:pointer}
+.ax-card.ax-cert{border-color:rgba(246,196,83,.55)!important}
+@media(hover:hover){.ax-card:hover{transform:translateY(-3px);border-color:rgba(130,190,255,.55)!important}}
+.ax-media{position:relative;aspect-ratio:16/9;background:linear-gradient(135deg,#1c3f94,#0f8a93);display:grid;place-items:center}
+.ax-media>img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.ax-empty{font-size:52px}
+.ax-flag{position:absolute;left:12px;top:12px;padding:6px 11px;border-radius:99px;background:rgba(5,12,30,.78);color:#7ff0bd;font-size:11px;font-weight:800}
+.ax-media .pin-btn{top:10px;right:10px;bottom:auto}
+.ax-body{padding:0 16px 16px}
+.ax-id{display:flex;align-items:flex-end;gap:12px;margin-top:-22px;position:relative;z-index:2}
+.ax-mono{flex:0 0 56px;height:56px;border-radius:18px;display:grid;place-items:center;font:800 24px 'Montserrat',sans-serif;color:#1d1300;background:linear-gradient(145deg,#ffe7a3,#eeb53f);border:4px solid #0c1630}
+.ax-title{min-width:0;display:flex;flex-wrap:wrap;align-items:center;gap:6px;padding-top:26px}
+.ax-title h3{margin:0;font:800 18px/1.2 'Montserrat',sans-serif;color:#fff;text-transform:none;overflow-wrap:anywhere}
+.ax-desc{margin:10px 0 0;font-size:13px;line-height:1.5;color:#aebbd8;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.ax-stats{display:flex;margin-top:14px;border-block:1px solid rgba(160,190,255,.14)}
+.ax-stats>div{flex:1;min-width:0;padding:10px 4px;text-align:center}
+.ax-stats>div+div{border-left:1px solid rgba(160,190,255,.14)}
+.ax-stats b{display:block;font-size:14px;color:#fff}
+.ax-stats small{display:block;font-size:10.5px;color:#8f9dbd}
+.ax-preview .mini{flex:1;width:auto;max-width:64px;height:auto;aspect-ratio:1;border-radius:14px}
+.ax-preview .ax-more{font-size:12px;color:#aebbd8}
+.ax-actions{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:14px;cursor:default}
+.ax-btn{min-height:44px;padding:8px 10px;border-radius:14px;border:1px solid rgba(160,190,255,.22);background:rgba(255,255,255,.06);color:#eef3ff;font:700 12.5px 'Montserrat',sans-serif;display:flex;align-items:center;justify-content:center;gap:6px;text-align:center;cursor:pointer}
+.ax-actions>.ax-btn:first-child,.ax-actions>.ax-btn:last-child:nth-child(even){grid-column:1/-1}
+.ax-btn.ax-main{border:0;background:linear-gradient(100deg,#2f6bff,#12b5c9);color:#fff;font-size:13.5px}
+.ax-btn.ax-state{cursor:default;color:#ffd97a;border-style:dashed}
+.ax-btn:focus-visible{outline:2px solid #ffd97a;outline-offset:2px}
+.ax-btn:active{transform:scale(.97)}
+.shop-card.ax-hero{transform:none!important}
+.ax-hero .shop-cover{height:auto!important;aspect-ratio:16/9}
+.ax-hero .shop-cover.has-img::after{display:none}
+@media(prefers-reduced-motion:reduce){.ax-card,.ax-btn{transition:none}}
+</style>
 </body>
 </html>
