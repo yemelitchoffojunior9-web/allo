@@ -16038,7 +16038,7 @@ function renderShopsBrowser() {
           ${isSub ? '✓ '+t('subscribed') : '+ '+t('subscribe')}
         </button>
       </div>
-      <div class="shop-card ax-hero" style="cursor:default;margin-bottom:16px">
+      <div class="shop-card" style="cursor:default;margin-bottom:16px">
         <div class="shop-cover ${shop.coverImage?'has-img':''}" style="${shop.coverImage?`background-image:url('${shop.coverImage}');background-size:cover;background-position:center`:''}">
           ${shop.coverImage?'':'<span class="shop-cover-fallback">🏪</span>'}
         </div>
@@ -16097,45 +16097,41 @@ function renderShopsBrowser() {
   }
 
   function shopCardHTML(s) {
+    if (window.alloShopCard) return alloShopCard(s);
     const prods = data.products.filter(p => p.shopId === s.id);
     const isSub = subs.includes(s.id);
     const preview = prods.slice(0, 4);
     const zones = Array.isArray(s.deliveryZones) ? s.deliveryZones : [];
-    const cert = typeof isShopCertified === 'function' && isShopCertified(s);
-    const canChat = s.ownerId && String(s.ownerId) !== String(currentUser.id);
-    const open = `selectedShopBrowseId='${s.id}';renderShopsBrowser()`;
-    return `<article class="shop-card ax-card${cert ? ' ax-cert' : ''}" onclick="${open}">
-      <div class="ax-media">
-        ${s.coverImage ? `<img loading="lazy" decoding="async" src="${s.coverImage}" alt="">` : '<span class="ax-empty">🏪</span>'}
-        ${isSub ? `<span class="ax-flag">✓ ${t('subscribed')}</span>` : ''}
+    const coverStyle = s.coverImage
+      ? `background-image:url('${s.coverImage}');background-size:cover;background-position:center`
+      : '';
+    const coverClass = s.coverImage ? 'shop-cover has-img' : 'shop-cover';
+    return `<div class="shop-card" onclick="selectedShopBrowseId='${s.id}';renderShopsBrowser()">
+      <div class="${coverClass}" style="${coverStyle}">
+        ${s.coverImage ? '' : '<span class="shop-cover-fallback">🏪</span>'}
+        <div class="shop-badge">${isSub ? '<span class="status-pill status-ok">'+t('subscribed')+'</span>' : ''}</div>
         ${window.alloPins ? alloPins.btn('shop', s.id) : ''}
+        ${s.ownerId && String(s.ownerId)!==String(currentUser.id) ? `<button class="btn btn-sm btn-accent" style="position:absolute;left:8px;bottom:8px" onclick="event.stopPropagation();chatWithOwner('${s.ownerId}')">💬</button>` : ''}
       </div>
-      <div class="ax-body">
-        <div class="ax-id">
-          <div class="ax-mono">${String(s.name || 'A').trim().charAt(0).toUpperCase()}</div>
-          <div class="ax-title"><h3>${s.name}</h3>${cert ? certBadgeHTML() : ''}</div>
+      <div class="shop-card-body">
+        <h3>${s.name}${(typeof isShopCertified==='function'&&isShopCertified(s))?' '+certBadgeHTML():''}</h3>
+        <p>${displayShopDesc(s.description, s)}</p>
+        ${window.alloShopCodes ? alloShopCodes(s) : ''}
+        <div class="shop-meta">
+          <span>${prods.length} ${prods.length>1?t('products_s'):t('product_s')}</span>
+          <span>👥 ${formatSubscribersLabel(countShopSubscribers(s.id))}</span>
+          ${prods.length ? `<span>${t('from')} ${formatMoney(Math.min(...prods.map(p=>p.price)))}</span>` : ''}
         </div>
-        <p class="ax-desc">${displayShopDesc(s.description, s)}</p>
-        <div class="ax-stats">
-          <div><b>${prods.length}</b><small>${prods.length>1?t('products_s'):t('product_s')}</small></div>
-          <div><b>👥</b><small>${formatSubscribersLabel(countShopSubscribers(s.id))}</small></div>
-          ${prods.length ? `<div><b>${formatMoney(Math.min(...prods.map(p=>p.price)))}</b><small>${t('from')}</small></div>` : ''}
-        </div>
-        ${preview.length ? `<div class="shop-preview ax-preview">
+        ${zones.length ? `<div class="shop-zones-row">${zones.slice(0,4).map(z => '<span class="shop-zone-tag">📍 '+z+'</span>').join('')}${zones.length>4?'<span class="shop-zone-tag">+'+ (zones.length-4)+'</span>':''}</div>` : ''}
+        ${preview.length ? `<div class="shop-preview">
           ${preview.map(p => p.image
             ? `<div class="mini"><img loading="lazy" decoding="async" src="${p.image}" alt=""></div>`
-            : `<div class="mini">${p.icon||'📦'}</div>`).join('')}
-          ${prods.length > 4 ? `<div class="mini ax-more">+${prods.length-4}</div>` : ''}
+            : `<div class="mini">${p.icon||'📦'}</div>`
+          ).join('')}
+          ${prods.length > 4 ? `<div class="mini" style="font-size:11px;color:var(--text-muted)">+${prods.length-4}</div>` : ''}
         </div>` : ''}
-        ${zones.length ? `<div class="shop-zones-row">${zones.slice(0,4).map(z => '<span class="shop-zone-tag">📍 '+z+'</span>').join('')}${zones.length>4?'<span class="shop-zone-tag">+'+(zones.length-4)+'</span>':''}</div>` : ''}
-        ${window.alloShopCodes ? alloShopCodes(s) : ''}
-        <div class="ax-actions" onclick="event.stopPropagation()">
-          <button class="ax-btn ax-main" onclick="${open}">${lang==='en'?'Visit shop':'Visiter la boutique'}</button>
-          <button class="ax-btn" onclick="toggleSubscribe('${s.id}')">${isSub ? '✓ '+t('subscribed') : '+ '+t('subscribe')}</button>
-          ${canChat ? `<button class="ax-btn" onclick="chatWithOwner('${s.ownerId}')">💬 Message</button>` : ''}
-        </div>
       </div>
-    </article>`;
+    </div>`;
   }
 
   const isPin = s => !!(window.alloPins && alloPins.isPinned('shop', s.id));
@@ -16687,33 +16683,20 @@ function renderClientSpace() {
       const mine = myCompanies.has(cid);
       const owner = String(c.ownerId || '') === String(currentUser.id);
       const pending = myPending.has(cid);
-      const en = lang === 'en';
-      const catalog = (data.shops || []).find(x => x && x.isCompanyCatalog && String(x.companyId || '') === cid);
-      const cover = catalog && catalog.coverImage;
+      if (window.alloCompanyCard) return alloCompanyCard(c, { mine, pending, owner, canRequest });
       let action = '';
-      if (mine) action = `<button class="ax-btn ax-main" onclick="openClientCompanySpace('${cid}', this)">${en?'Enter to shop':'Entrer pour faire les achats'}</button>`;
-      else if (pending) action = `<span class="ax-btn ax-state">⏳ ${en?'Request pending':'Demande en attente'}</span>`;
-      else if (canRequest && !owner) action = `<button class="ax-btn ax-main" onclick="requestToJoinCompany('${cid}')">${en?'Become a client':'Devenir client'}</button>`;
-      else if (owner) action = `<span class="ax-btn ax-state">${en?'Your company':'Votre entreprise'}</span>`;
-      return `<article class="ax-card ax-company">
-        <div class="ax-media">
-          ${cover ? `<img loading="lazy" decoding="async" src="${cover}" alt="">` : '<span class="ax-empty">🏢</span>'}
-          ${mine ? `<span class="ax-flag">✓ ${en?'Client':'Vous êtes client'}</span>` : ''}
-          ${window.alloPins ? alloPins.btn('company', cid) : ''}
-        </div>
-        <div class="ax-body">
-          <div class="ax-id">
-            <div class="ax-mono">${escapeCompanyText(String(c.name || 'E').trim().charAt(0).toUpperCase())}</div>
-            <div class="ax-title"><h3>${escapeCompanyText(c.name || (en?'Company':'Entreprise'))}</h3></div>
-          </div>
-          <p class="ax-desc">${escapeCompanyText(c.description || (en?'Company on Allo':'Entreprise sur Allo'))}</p>
-          <div class="ax-actions">
-            ${action}
-            ${(!mine && !owner) ? `<button class="ax-btn" onclick="openCompanyPreview('${cid}')">👁️ ${en?'View products':'Voir les produits'}</button>` : ''}
-            ${!owner ? `<button class="ax-btn" onclick="chatWithOwner('${c.ownerId||''}')">💬 Message</button>` : ''}
-          </div>
-        </div>
-      </article>`;
+      if (mine) action = `<button class="btn btn-sm btn-accent" onclick="openClientCompanySpace('${cid}', this)">${lang==='en'?'Enter to shop':'Entrer pour faire les achats'}</button>`;
+      else if (pending) action = `<span class="badge">${lang==='en'?'Request pending':'Demande en attente'}</span>`;
+      else if (canRequest && !owner) action = `<button class="btn btn-sm btn-ghost" onclick="requestToJoinCompany('${cid}')">${lang==='en'?'Become a client':'Devenir client'}</button>`;
+      else if (owner) action = `<span class="badge">${lang==='en'?'Your company':'Votre entreprise'}</span>`;
+      return `<div class="card" style="margin-bottom:9px;display:flex;align-items:center;gap:12px;flex-wrap:wrap">
+        ${window.alloPins ? alloPins.btn('company', cid).replace('class="pin-btn', 'class="pin-btn inline') : ''}
+        <div class="ccc-ico" style="width:42px;height:42px;border-radius:13px;display:flex;align-items:center;justify-content:center;background:var(--surface-2);font-size:21px">🏢</div>
+        <div style="flex:1;min-width:180px">
+          <div style="font-weight:800">${escapeCompanyText(c.name || (lang==='en'?'Company':'Entreprise'))}</div>
+          <div class="ccc-sub">${mine ? (lang==='en'?'You are already a client':'Vous êtes déjà client') : pending ? (lang==='en'?'Your request is waiting for the company':'Votre demande attend la réponse de l’entreprise') : (lang==='en'?'Company on Allo':'Entreprise sur Allo')}</div>
+        </div>${(!mine && !owner) ? `<button class="btn btn-sm btn-ghost" onclick="openCompanyPreview('${cid}')">👁️ ${lang==='en'?'View products':'Voir les produits'}</button>` : ''}${!owner ? `<button class="btn btn-sm btn-ghost" onclick="chatWithOwner('${c.ownerId||''}')">💬</button>` : ''}${action}
+      </div>`;
     }).join('') : `<div class="empty">${lang==='en'?'No company is available yet.':'Aucune entreprise disponible pour le moment.'}</div>`}
   `;
 
@@ -34995,40 +34978,158 @@ window.alloPinned=isPinned;
 var _t=setInterval(function(){try{ensure();}catch(_){}} ,4000);setTimeout(function(){clearInterval(_t);setInterval(function(){try{ensure();}catch(_){}},15000);},60000);
 })();
 </script>
-<style id="axCardsCss">
-.shop-card.ax-card,.ax-card{display:block;margin:0 0 18px!important;padding:0!important;overflow:hidden;border-radius:24px!important;background:#0c1630!important;border:1px solid rgba(160,190,255,.18)!important;box-shadow:0 18px 40px -18px rgba(0,0,0,.75)!important;color:#eef3ff;transition:transform .2s,border-color .2s}
-.ax-card.shop-card{cursor:pointer}
-.ax-card.ax-cert{border-color:rgba(246,196,83,.55)!important}
-@media(hover:hover){.ax-card:hover{transform:translateY(-3px);border-color:rgba(130,190,255,.55)!important}}
-.ax-media{position:relative;aspect-ratio:16/9;background:linear-gradient(135deg,#1c3f94,#0f8a93);display:grid;place-items:center}
-.ax-media>img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
-.ax-empty{font-size:52px}
-.ax-flag{position:absolute;left:12px;top:12px;padding:6px 11px;border-radius:99px;background:rgba(5,12,30,.78);color:#7ff0bd;font-size:11px;font-weight:800}
-.ax-media .pin-btn{top:10px;right:10px;bottom:auto}
-.ax-body{padding:0 16px 16px}
-.ax-id{display:flex;align-items:flex-end;gap:12px;margin-top:-22px;position:relative;z-index:2}
-.ax-mono{flex:0 0 56px;height:56px;border-radius:18px;display:grid;place-items:center;font:800 24px 'Montserrat',sans-serif;color:#1d1300;background:linear-gradient(145deg,#ffe7a3,#eeb53f);border:4px solid #0c1630}
-.ax-title{min-width:0;display:flex;flex-wrap:wrap;align-items:center;gap:6px;padding-top:26px}
-.ax-title h3{margin:0;font:800 18px/1.2 'Montserrat',sans-serif;color:#fff;text-transform:none;overflow-wrap:anywhere}
-.ax-desc{margin:10px 0 0;font-size:13px;line-height:1.5;color:#aebbd8;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
-.ax-stats{display:flex;margin-top:14px;border-block:1px solid rgba(160,190,255,.14)}
-.ax-stats>div{flex:1;min-width:0;padding:10px 4px;text-align:center}
-.ax-stats>div+div{border-left:1px solid rgba(160,190,255,.14)}
-.ax-stats b{display:block;font-size:14px;color:#fff}
-.ax-stats small{display:block;font-size:10.5px;color:#8f9dbd}
-.ax-preview .mini{flex:1;width:auto;max-width:64px;height:auto;aspect-ratio:1;border-radius:14px}
-.ax-preview .ax-more{font-size:12px;color:#aebbd8}
-.ax-actions{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:14px;cursor:default}
-.ax-btn{min-height:44px;padding:8px 10px;border-radius:14px;border:1px solid rgba(160,190,255,.22);background:rgba(255,255,255,.06);color:#eef3ff;font:700 12.5px 'Montserrat',sans-serif;display:flex;align-items:center;justify-content:center;gap:6px;text-align:center;cursor:pointer}
-.ax-actions>.ax-btn:first-child,.ax-actions>.ax-btn:last-child:nth-child(even){grid-column:1/-1}
-.ax-btn.ax-main{border:0;background:linear-gradient(100deg,#2f6bff,#12b5c9);color:#fff;font-size:13.5px}
-.ax-btn.ax-state{cursor:default;color:#ffd97a;border-style:dashed}
-.ax-btn:focus-visible{outline:2px solid #ffd97a;outline-offset:2px}
-.ax-btn:active{transform:scale(.97)}
-.shop-card.ax-hero{transform:none!important}
-.ax-hero .shop-cover{height:auto!important;aspect-ratio:16/9}
-.ax-hero .shop-cover.has-img::after{display:none}
-@media(prefers-reduced-motion:reduce){.ax-card,.ax-btn{transition:none}}
+<style id="alloCardsCss">
+/* ===== Cartes boutique / entreprise premium ===== */
+.sx{position:relative;margin:0 0 18px;border-radius:26px;overflow:hidden;color:#fff;background:linear-gradient(180deg,#10307e 0%,#071d52 100%);border:1px solid rgba(140,200,255,.32);box-shadow:0 16px 34px rgba(0,0,0,.4),inset 0 1px 0 rgba(255,255,255,.14);transition:transform .18s ease,box-shadow .18s ease}
+@media (hover:hover){.sx:hover{transform:translateY(-3px);box-shadow:0 22px 40px rgba(0,0,0,.46),0 0 26px rgba(40,235,170,.14)}}
+.sx *{box-sizing:border-box}
+.sx-cover{position:relative;height:196px;background:#0a2a70 center/cover no-repeat;overflow:hidden}
+.sx-cover.has-photo::after{content:"";position:absolute;left:0;right:0;bottom:0;height:46%;background:linear-gradient(180deg,rgba(3,12,40,0),rgba(3,12,40,.78));pointer-events:none}
+.sx-cover.no-photo{background:linear-gradient(135deg,#1a62ee 0%,#0f9aa6 55%,#14e096 100%)}
+.sx-cover.no-photo.comp{background:linear-gradient(135deg,#0a8f78 0%,#1a62ee 100%)}
+.sx-cover.no-photo::before{content:"";position:absolute;inset:0;background:radial-gradient(60% 80% at 80% 0%,rgba(255,255,255,.28),transparent 60%),radial-gradient(50% 60% at 10% 100%,rgba(255,255,255,.14),transparent 60%)}
+.sx-emoji{position:absolute;left:50%;top:44%;transform:translate(-50%,-50%);font-size:64px;filter:drop-shadow(0 8px 12px rgba(0,0,0,.35))}
+.sx-tap{position:absolute;inset:0;z-index:1;cursor:pointer}
+.sx-top{position:absolute;z-index:3;top:12px;left:12px;right:12px;display:flex;justify-content:space-between;align-items:flex-start;gap:8px;pointer-events:none}
+.sx-chip{display:inline-flex;align-items:center;gap:5px;padding:6px 12px;border-radius:999px;font-size:11px;font-weight:900;letter-spacing:.3px;background:rgba(4,18,58,.72);border:1px solid rgba(255,255,255,.4);color:#fff;-webkit-backdrop-filter:none}
+.sx-chip.gold{background:linear-gradient(180deg,#ffe9a6,#f6c453);border-color:#fff3c4;color:#2a1a00}
+.sx-chip.ok{background:rgba(20,224,150,.9);border-color:#bffbe0;color:#03231a}
+.sx-chip.wait{background:rgba(246,196,83,.92);border-color:#fff3c4;color:#2a1a00}
+.sx-title{position:absolute;z-index:3;left:16px;right:16px;bottom:12px;pointer-events:none}
+.sx-title h3{margin:0;font-size:22px;line-height:1.15;font-weight:900;letter-spacing:.2px;color:#fff;text-shadow:0 2px 10px rgba(0,0,0,.6);text-transform:none;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
+.sx-body{padding:14px 16px 4px;cursor:pointer}
+.sx-comp .sx-body{cursor:default}
+.sx-desc{margin:0 0 12px;font-size:13px;line-height:1.5;color:#cfdcf7;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.sx-stats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:12px}
+.sx-stat{padding:9px 6px;border-radius:15px;text-align:center;background:rgba(255,255,255,.07);border:1px solid rgba(160,205,255,.22)}
+.sx-stat b{display:block;font-size:15px;font-weight:900;color:#fff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.sx-stat small{display:block;margin-top:2px;font-size:10px;font-weight:800;letter-spacing:.7px;text-transform:uppercase;color:#9fc2ff}
+.sx-zones{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:12px}
+.sx-zones span{padding:4px 10px;border-radius:999px;font-size:10.5px;font-weight:800;background:rgba(34,211,238,.13);border:1px solid rgba(34,211,238,.32);color:#8defff}
+.sx-prev{display:flex;gap:8px;margin-bottom:6px}
+.sx-prev .m{width:54px;height:54px;flex:none;border-radius:15px;overflow:hidden;background:rgba(255,255,255,.1);border:1px solid rgba(255,255,255,.28);display:grid;place-items:center;font-size:22px}
+.sx-prev .m img{width:100%;height:100%;object-fit:cover;display:block}
+.sx-prev .m.more{font-size:12px;font-weight:900;color:#cfdcf7}
+.sx-note{margin:0 0 6px;font-size:12px;line-height:1.45;color:#b9cdf5}
+.sx-actions{display:flex;align-items:center;gap:8px;padding:12px 14px 14px;border-top:1px solid rgba(160,205,255,.16);margin-top:8px}
+.sx-main{flex:1;min-height:46px;padding:0 14px;border-radius:15px;border:1px solid rgba(255,255,255,.55);background:linear-gradient(180deg,#52f0b6,#14e096 50%,#08a56a);color:#03231a;font:inherit;font-size:13.5px;font-weight:900;letter-spacing:.2px;cursor:pointer;box-shadow:0 8px 18px rgba(20,224,150,.28);display:inline-flex;align-items:center;justify-content:center;gap:8px}
+.sx-main i{font-style:normal;transition:transform .18s ease}
+@media (hover:hover){.sx-main:hover i{transform:translateX(4px)}}
+.sx-main:active{transform:scale(.985)}
+.sx-main.wait,.sx-main.gold{background:rgba(255,255,255,.12);border-color:rgba(255,255,255,.35);color:#e8f0ff;box-shadow:none;cursor:default}
+.sx-main.gold{color:#ffe9a6}
+.sx-ico{flex:none;width:46px;height:46px;padding:0;border-radius:15px;border:1px solid rgba(160,205,255,.4);background:rgba(255,255,255,.08);color:#fff;font-size:19px;line-height:1;display:grid;place-items:center;cursor:pointer;-webkit-tap-highlight-color:transparent}
+.sx-ico.on{background:linear-gradient(180deg,#52f0b6,#14e096);border-color:#bffbe0;color:#03231a}
+.sx-ico:active{transform:scale(.93)}
+.sx-actions .pin-btn.inline{position:static;width:46px;height:46px;border-radius:15px;filter:none;background:rgba(255,255,255,.08);border:1px solid rgba(160,205,255,.4);opacity:.85;font-size:19px}
+.sx-actions .pin-btn.inline.on{opacity:1;background:linear-gradient(180deg,#ffe9a6,#f6c453);border-color:#fff3c4;box-shadow:0 0 14px rgba(246,196,83,.5)}
+@media (prefers-reduced-motion:reduce){.sx,.sx-main i{transition:none}}
+@media (max-width:360px){.sx-cover{height:170px}.sx-title h3{font-size:19px}.sx-ico,.sx-actions .pin-btn.inline{width:42px;height:42px}}
 </style>
+<script id="alloCards">
+/* Cartes boutique et entreprise premium : grande photo de couverture bien visible, chiffres clés, actions rangées. */
+(function(){
+'use strict';
+function err(e){try{window.__alloErr&&window.__alloErr(e);}catch(_){}}
+function en(){try{return lang==='en';}catch(_){return false;}}
+function T(f,e){return en()?e:f;}
+function esc(x){return String(x==null?'':x).replace(/[&<>"']/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];});}
+function attr(x){return String(x==null?'':x).replace(/'/g,'').replace(/"/g,'');}
+function money(n){try{return formatMoney(n);}catch(_){return String(n);}}
+function me(){try{return currentUser||{};}catch(_){return {};}}
+var SITE='https://allodirect.vercel.app/';
+function base(){try{if(/^https?:$/.test(location.protocol))return location.origin+location.pathname;}catch(_){}return SITE;}
+function initial(n){return esc(String(n||'?').trim().charAt(0).toUpperCase()||'?');}
+function pinBtn(kind,id){
+  var h=(window.alloPins?alloPins.btn(kind,id):'');
+  return h.replace('class="pin-btn','class="sx-ico pin-btn inline');
+}
+function subscribed(s){
+  var u=String(me().id||'');
+  return (data.subscriptions||[]).some(function(x){return String(x.userId)===u&&String(x.shopId)===String(s.id);});
+}
+function stat(v,l){return '<div class="sx-stat"><b>'+v+'</b><small>'+l+'</small></div>';}
+function coverHTML(img,emoji,cls){
+  var st=img?' style="background-image:url(\''+attr(img)+'\')"':'';
+  return '<div class="sx-cover '+(img?'has-photo':'no-photo')+' '+(cls||'')+'"'+st+'>'+(img?'':'<span class="sx-emoji">'+emoji+'</span>');
+}
+
+/* ---------------- BOUTIQUE ---------------- */
+window.alloShopCard=function(s){
+  try{
+    var id=attr(s.id),prods=(data.products||[]).filter(function(p){return String(p.shopId)===String(s.id);}),
+        sub=subscribed(s),own=me().id&&String(s.ownerId||'')===String(me().id),
+        zones=Array.isArray(s.deliveryZones)?s.deliveryZones:[],cert=(typeof isShopCertified==='function'&&isShopCertified(s)),
+        preview=prods.slice(0,4),from=prods.length?Math.min.apply(null,prods.map(function(p){return Number(p.price)||0;})):0;
+    var open="selectedShopBrowseId='"+id+"';renderShopsBrowser()";
+    var h='<article class="sx sx-shop" aria-label="'+esc(s.name)+'">';
+    h+=coverHTML(s.coverImage,'🏪')+'<div class="sx-tap" onclick="'+open+'"></div>';
+    h+='<div class="sx-top">'+(cert?'<span class="sx-chip gold">✓ '+T('Certifiée','Verified')+'</span>':'<span></span>')+(sub?'<span class="sx-chip ok">🔔 '+T('Abonné','Subscribed')+'</span>':'')+'</div>';
+    h+='<div class="sx-title"><h3>'+esc(s.name)+'</h3></div></div>';
+    h+='<div class="sx-body" onclick="'+open+'">';
+    h+='<p class="sx-desc">'+esc(typeof displayShopDesc==='function'?displayShopDesc(s.description,s):(s.description||''))+'</p>';
+    h+='<div class="sx-stats">'+stat(prods.length,T(prods.length>1?'Produits':'Produit',prods.length>1?'Products':'Product'))
+        +stat((typeof countShopSubscribers==='function'?countShopSubscribers(s.id):0),T('Abonnés','Followers'))
+        +stat(prods.length?money(from):'—',T('Dès','From'))+'</div>';
+    if(zones.length)h+='<div class="sx-zones">'+zones.slice(0,4).map(function(z){return '<span>📍 '+esc(z)+'</span>';}).join('')+(zones.length>4?'<span>+'+(zones.length-4)+'</span>':'')+'</div>';
+    if(window.alloShopCodes){try{h+=alloShopCodes(s);}catch(e){err(e);}}
+    if(preview.length)h+='<div class="sx-prev">'+preview.map(function(p){return p.image?'<div class="m"><img loading="lazy" decoding="async" alt="" src="'+attr(p.image)+'"></div>':'<div class="m">'+esc(p.icon||'📦')+'</div>';}).join('')+(prods.length>4?'<div class="m more">+'+(prods.length-4)+'</div>':'')+'</div>';
+    h+='</div>';
+    h+='<div class="sx-actions"><button type="button" class="sx-main" onclick="'+open+'">'+T('Visiter la boutique','Visit the shop')+' <i>→</i></button>';
+    if(!own)h+='<button type="button" class="sx-ico'+(sub?' on':'')+'" aria-pressed="'+(sub?'true':'false')+'" aria-label="'+T(sub?'Se désabonner':'S’abonner','Subscribe')+'" title="'+T(sub?'Se désabonner':'S’abonner','Subscribe')+'" onclick="event.stopPropagation();toggleSubscribe(\''+id+'\');renderShopsBrowser()">🔔</button>';
+    if(!own&&s.ownerId)h+='<button type="button" class="sx-ico" aria-label="'+T('Écrire au vendeur','Message the seller')+'" title="'+T('Écrire au vendeur','Message the seller')+'" onclick="event.stopPropagation();chatWithOwner(\''+attr(s.ownerId)+'\')">💬</button>';
+    h+=pinBtn('shop',id);
+    h+='<button type="button" class="sx-ico" aria-label="'+T('Partager','Share')+'" title="'+T('Partager','Share')+'" onclick="event.stopPropagation();alloCardShare(\'shop\',\''+id+'\')">🔗</button>';
+    h+='</div></article>';
+    return h;
+  }catch(e){err(e);return '';}
+};
+
+/* ---------------- ENTREPRISE ---------------- */
+window.alloCompanyCard=function(c,st){
+  try{
+    var id=attr(c.id),owner=st.owner,mine=st.mine,pending=st.pending;
+    var cat=(data.shops||[]).find(function(x){return String(x.companyId)===String(c.id)&&x.isCompanyCatalog;})||(data.shops||[]).find(function(x){return String(x.companyId)===String(c.id);});
+    var prods=cat?(data.products||[]).filter(function(p){return String(p.shopId)===String(cat.id);}):[];
+    var cert=cat&&typeof isShopCertified==='function'&&isShopCertified(cat);
+    var status=mine?T('Client','Client'):pending?T('En attente','Pending'):owner?T('Vous','You'):T('Ouverte','Open');
+    var statusCls=mine?'ok':pending?'wait':owner?'gold':'';
+    var h='<article class="sx sx-comp" aria-label="'+esc(c.name||'')+'">';
+    h+=coverHTML(cat&&cat.coverImage,'🏢','comp');
+    h+='<div class="sx-top">'+(cert?'<span class="sx-chip gold">✓ '+T('Certifiée','Verified')+'</span>':'<span class="sx-chip">🏢 '+T('Entreprise','Company')+'</span>')+'<span class="sx-chip '+statusCls+'">'+status+'</span></div>';
+    h+='<div class="sx-title"><h3>'+esc(c.name||T('Entreprise','Company'))+'</h3></div></div>';
+    h+='<div class="sx-body">';
+    var desc=c.description||(cat&&cat.description)||T('Entreprise sur Allo','Company on Allo');
+    h+='<p class="sx-desc">'+esc(desc)+'</p>';
+    h+='<div class="sx-stats">'+stat(prods.length||'—',T('Produits','Products'))+stat(mine?'✓':pending?'…':'—',T('Votre accès','Your access'))
+        +stat(prods.length?money(Math.min.apply(null,prods.map(function(p){return Number(p.price)||0;}))):'—',T('Dès','From'))+'</div>';
+    h+='<p class="sx-note">'+(mine?T('Vous êtes déjà client : entrez pour acheter.','You are already a client: enter to shop.'):pending?T('Votre demande attend la réponse de l’entreprise.','Your request is waiting for the company.'):owner?T('Ceci est votre entreprise.','This is your company.'):T('Demandez l’accès : l’entreprise doit accepter votre demande.','Request access: the company must accept you.'))+'</p>';
+    h+='</div><div class="sx-actions">';
+    if(mine)h+='<button type="button" class="sx-main" onclick="openClientCompanySpace(\''+id+'\', this)">'+T('Entrer pour faire les achats','Enter to shop')+' <i>→</i></button>';
+    else if(pending)h+='<button type="button" class="sx-main wait" disabled>⏳ '+T('Demande en attente','Request pending')+'</button>';
+    else if(owner)h+='<button type="button" class="sx-main gold" disabled>'+T('Votre entreprise','Your company')+'</button>';
+    else if(st.canRequest)h+='<button type="button" class="sx-main" onclick="requestToJoinCompany(\''+id+'\')">'+T('Devenir client','Become a client')+' <i>→</i></button>';
+    else h+='<button type="button" class="sx-main wait" disabled>'+T('Connexion requise','Sign-in required')+'</button>';
+    if(!mine&&!owner)h+='<button type="button" class="sx-ico" aria-label="'+T('Voir les produits','View products')+'" title="'+T('Voir les produits','View products')+'" onclick="openCompanyPreview(\''+id+'\')">👁️</button>';
+    if(!owner&&c.ownerId)h+='<button type="button" class="sx-ico" aria-label="'+T('Écrire à l’entreprise','Message the company')+'" title="'+T('Écrire à l’entreprise','Message the company')+'" onclick="chatWithOwner(\''+attr(c.ownerId)+'\')">💬</button>';
+    h+=pinBtn('company',id);
+    h+='</div></article>';
+    return h;
+  }catch(e){err(e);return '';}
+};
+
+/* partage d'une boutique : lien direct + nom */
+window.alloCardShare=function(kind,id){
+  try{
+    var s=(data.shops||[]).find(function(x){return String(x.id)===String(id);});if(!s)return;
+    var url=base()+'?shop='+encodeURIComponent(id),text=s.name+' · '+T('sur Allo','on Allo');
+    if(navigator.share){navigator.share({title:s.name,text:text,url:url}).catch(function(e){if(e&&e.name!=='AbortError')err(e);});return;}
+    var done=function(){try{window.alloToast&&alloToast(T('Lien copié ✔','Link copied ✔'));}catch(_){}};
+    if(navigator.clipboard&&navigator.clipboard.writeText)navigator.clipboard.writeText(url).then(done,function(){prompt(T('Copiez ce lien :','Copy this link:'),url);});
+    else prompt(T('Copiez ce lien :','Copy this link:'),url);
+  }catch(e){err(e);}
+};
+})();
+</script>
 </body>
 </html>
