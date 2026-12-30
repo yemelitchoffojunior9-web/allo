@@ -24167,7 +24167,13 @@ function installPWA() {
     return;
   }
   const env = alloInstallEnv();
-  if (env.isAndroid && !env.inApp) { openInstallGuide(); return; }
+  if (env.isAndroid && !env.inApp) {
+    /* Si Chrome propose l'installation native en un clic, on l'utilise directement
+       et on ne montre le guide manuel que si cette fenêtre n'est pas disponible. */
+    if (deferredInstallPrompt) { installPWAClassic(); return; }
+    openInstallGuide();
+    return;
+  }
   installPWAClassic();
 }
 
